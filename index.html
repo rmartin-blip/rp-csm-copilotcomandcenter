@@ -1,0 +1,1363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Pulse — Red Points CS Command Center</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg-dark: #0F1117;
+    --bg-card: #1A1D26;
+    --bg-card-2: #232631;
+    --bg-purple: #4A1F5C;
+    --bg-purple-dim: #2E1338;
+    --orange: #FF6B3D;
+    --orange-soft: #FF9C66;
+    --red: #E53E2A;
+    --green: #2EA065;
+    --blue: #3D6BC4;
+    --teal: #1C8282;
+    --text: #F5F2ED;
+    --text-mute: #A0A4AB;
+    --text-dim: #6B6F78;
+    --border: rgba(255,255,255,0.08);
+    --shadow: 0 6px 24px rgba(0,0,0,0.4);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg-dark);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  /* Top bar */
+  .topbar {
+    background: linear-gradient(90deg, var(--bg-purple) 0%, var(--bg-purple) 55%, var(--orange) 100%);
+    padding: 14px 28px;
+    display: flex; align-items: center; gap: 20px;
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 100;
+  }
+  .logo {
+    width: 36px; height: 36px;
+    background: white;
+    -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='15' r='12'/><circle cx='50' cy='85' r='12'/><circle cx='15' cy='50' r='12'/><circle cx='85' cy='50' r='12'/><circle cx='25' cy='25' r='12'/><circle cx='75' cy='75' r='12'/><circle cx='25' cy='75' r='12'/><circle cx='75' cy='25' r='12'/><circle cx='50' cy='50' r='14' fill='black'/></svg>") center/contain no-repeat;
+    mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='15' r='12'/><circle cx='50' cy='85' r='12'/><circle cx='15' cy='50' r='12'/><circle cx='85' cy='50' r='12'/><circle cx='25' cy='25' r='12'/><circle cx='75' cy='75' r='12'/><circle cx='25' cy='75' r='12'/><circle cx='75' cy='25' r='12'/></svg>") center/contain no-repeat;
+  }
+  .brand {
+    display: flex; align-items: baseline; gap: 10px;
+  }
+  .brand-name {
+    font-size: 22px; font-weight: 600; letter-spacing: -0.5px;
+  }
+  .brand-tag {
+    font-size: 11px; color: rgba(255,255,255,0.85);
+    text-transform: uppercase; letter-spacing: 1.2px;
+  }
+  .topbar-meta {
+    margin-left: auto;
+    display: flex; gap: 18px; align-items: center;
+    font-size: 12px; color: rgba(255,255,255,0.9);
+  }
+  .upload-btn {
+    background: rgba(255,255,255,0.18);
+    border: 1px solid rgba(255,255,255,0.3);
+    color: white;
+    padding: 7px 14px; font-size: 12px;
+    border-radius: 6px; cursor: pointer;
+    font-weight: 500; letter-spacing: 0.3px;
+  }
+  .upload-btn:hover { background: rgba(255,255,255,0.28); }
+  /* Tabs */
+  .tabs {
+    display: flex; gap: 4px;
+    padding: 0 28px;
+    background: var(--bg-dark);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab {
+    padding: 14px 20px;
+    cursor: pointer;
+    color: var(--text-mute);
+    font-size: 13px; font-weight: 500;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    color: var(--orange-soft);
+    border-bottom-color: var(--orange);
+  }
+  /* Layout */
+  .container {
+    max-width: 1500px;
+    margin: 0 auto;
+    padding: 28px;
+  }
+  /* Hero stats */
+  .hero-row {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 14px;
+    margin-bottom: 24px;
+  }
+  .hero-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero-card::before {
+    content: "";
+    position: absolute; top: 0; left: 0; right: 0; height: 3px;
+    background: var(--orange);
+  }
+  .hero-card.tier-critical::before { background: var(--red); }
+  .hero-card.tier-warn::before { background: var(--orange); }
+  .hero-card.tier-good::before { background: var(--green); }
+  .hero-card.tier-info::before { background: var(--blue); }
+  .hero-label {
+    font-size: 10px; color: var(--text-mute);
+    text-transform: uppercase; letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .hero-value {
+    font-size: 30px; font-weight: 700; letter-spacing: -1px;
+    line-height: 1.1;
+  }
+  .hero-sub {
+    font-size: 11px; color: var(--text-dim); margin-top: 4px;
+  }
+  /* Section */
+  .section-head {
+    display: flex; align-items: baseline; justify-content: space-between;
+    margin: 32px 0 14px;
+  }
+  .section-title {
+    font-size: 17px; font-weight: 600;
+  }
+  .section-sub {
+    font-size: 12px; color: var(--text-mute);
+  }
+  /* Action plan */
+  .action-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 14px;
+  }
+  .action-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px;
+    cursor: pointer;
+    transition: all 0.15s;
+    position: relative;
+    border-left: 4px solid var(--text-dim);
+  }
+  .action-card.tier-critical { border-left-color: var(--red); }
+  .action-card.tier-atrisk { border-left-color: var(--orange); }
+  .action-card.tier-watch { border-left-color: #D4A017; }
+  .action-card.tier-healthy { border-left-color: var(--green); }
+  .action-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow);
+    background: var(--bg-card-2);
+  }
+  .action-rank {
+    position: absolute; top: 12px; right: 14px;
+    font-size: 11px; color: var(--text-mute);
+    background: rgba(255,255,255,0.06);
+    padding: 3px 8px; border-radius: 4px;
+    font-weight: 600;
+  }
+  .action-customer {
+    font-size: 15px; font-weight: 600;
+    margin-bottom: 4px;
+    padding-right: 60px;
+  }
+  .action-tier {
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1.2px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  .tier-critical .action-tier { color: var(--red); }
+  .tier-atrisk .action-tier { color: var(--orange); }
+  .tier-watch .action-tier { color: #D4A017; }
+  .tier-healthy .action-tier { color: var(--green); }
+  .action-reason {
+    font-size: 12.5px; color: var(--text-mute);
+    margin-bottom: 12px;
+    line-height: 1.55;
+  }
+  .action-do {
+    font-size: 12.5px; color: var(--text);
+    background: var(--bg-purple-dim);
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    border-left: 2px solid var(--orange-soft);
+  }
+  .action-do b {
+    display: block; font-size: 10px;
+    text-transform: uppercase; letter-spacing: 0.8px;
+    color: var(--orange-soft); margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .action-meta {
+    display: flex; gap: 16px;
+    font-size: 11px; color: var(--text-mute);
+  }
+  .action-meta span b { color: var(--text); font-weight: 500; }
+  /* Portfolio table */
+  .toolbar {
+    display: flex; gap: 12px; margin-bottom: 14px;
+    align-items: center;
+  }
+  .search-input {
+    background: var(--bg-card); border: 1px solid var(--border);
+    color: var(--text); padding: 9px 14px; border-radius: 6px;
+    font-size: 13px; width: 280px;
+  }
+  .search-input:focus { outline: 1px solid var(--orange); border-color: var(--orange); }
+  .filter-pill {
+    background: var(--bg-card); border: 1px solid var(--border);
+    color: var(--text-mute); padding: 7px 13px; border-radius: 18px;
+    font-size: 12px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  .filter-pill:hover { color: var(--text); border-color: var(--text-mute); }
+  .filter-pill.active {
+    background: var(--bg-purple); color: var(--text); border-color: var(--orange);
+  }
+  .table-wrap {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; overflow: hidden;
+  }
+  table {
+    width: 100%; border-collapse: collapse;
+  }
+  thead {
+    background: rgba(74,31,92,0.4);
+  }
+  thead th {
+    text-align: left; padding: 11px 14px;
+    font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.6px; color: var(--text-mute);
+    font-weight: 600; border-bottom: 1px solid var(--border);
+    cursor: pointer; user-select: none;
+  }
+  thead th:hover { color: var(--text); }
+  thead th.num { text-align: right; }
+  tbody tr {
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  tbody tr:hover { background: rgba(255,255,255,0.03); }
+  tbody td {
+    padding: 12px 14px; font-size: 13px;
+  }
+  tbody td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .health-dot {
+    display: inline-flex; align-items: center; gap: 8px;
+  }
+  .dot {
+    width: 9px; height: 9px; border-radius: 50%;
+  }
+  .dot-critical { background: var(--red); }
+  .dot-atrisk { background: var(--orange); }
+  .dot-watch { background: #D4A017; }
+  .dot-healthy { background: var(--green); }
+  .score-num {
+    font-weight: 600; font-variant-numeric: tabular-nums;
+    min-width: 28px;
+  }
+  .status-chip {
+    font-size: 10px; padding: 3px 8px;
+    border-radius: 12px;
+    background: rgba(255,255,255,0.06);
+    color: var(--text-mute);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    font-weight: 600;
+    display: inline-block;
+  }
+  .status-chip.s-under-control { background: rgba(46,160,101,0.15); color: var(--green); }
+  .status-chip.s-in-progress { background: rgba(61,107,196,0.15); color: var(--blue); }
+  .status-chip.s-assess { background: rgba(255,156,102,0.15); color: var(--orange-soft); }
+  .status-chip.s-not-started { background: rgba(229,62,42,0.15); color: var(--red); }
+  .status-chip.s-waiting { background: rgba(212,160,23,0.15); color: #D4A017; }
+  .renewal-cell { font-variant-numeric: tabular-nums; }
+  .renewal-urgent { color: var(--red); font-weight: 600; }
+  .renewal-warn { color: var(--orange-soft); font-weight: 600; }
+  .trend-mini {
+    display: inline-flex; gap: 2px; align-items: flex-end;
+    height: 22px;
+  }
+  .trend-bar {
+    width: 4px; background: var(--blue); border-radius: 1px;
+    opacity: 0.85;
+  }
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.75);
+    display: none; align-items: center; justify-content: center;
+    z-index: 1000;
+    padding: 30px;
+  }
+  .modal-bg.active { display: flex; }
+  .modal {
+    background: var(--bg-dark);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    max-width: 1100px; width: 100%;
+    max-height: 92vh; overflow-y: auto;
+    box-shadow: var(--shadow);
+  }
+  .modal-head {
+    padding: 22px 28px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(90deg, var(--bg-purple) 0%, var(--orange) 130%);
+    display: flex; align-items: center; gap: 16px;
+    border-radius: 14px 14px 0 0;
+    position: sticky; top: 0;
+  }
+  .modal-customer { font-size: 22px; font-weight: 600; }
+  .modal-close {
+    margin-left: auto;
+    background: rgba(0,0,0,0.3); border: 0;
+    color: white; width: 30px; height: 30px;
+    border-radius: 50%; font-size: 16px;
+    cursor: pointer;
+  }
+  .modal-body { padding: 24px 28px; }
+  .modal-grid {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 20px; margin-bottom: 22px;
+  }
+  .modal-section {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px;
+  }
+  .modal-section h4 {
+    font-size: 11px; text-transform: uppercase;
+    color: var(--orange-soft); letter-spacing: 0.8px;
+    margin-bottom: 12px; font-weight: 600;
+  }
+  .modal-section p {
+    font-size: 13px; color: var(--text);
+    line-height: 1.6;
+  }
+  .modal-kpis {
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    gap: 10px; margin-bottom: 22px;
+  }
+  .kpi-block {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    text-align: center;
+  }
+  .kpi-block .v {
+    font-size: 22px; font-weight: 700; letter-spacing: -0.5px;
+  }
+  .kpi-block .l {
+    font-size: 10px; text-transform: uppercase;
+    color: var(--text-mute); letter-spacing: 0.8px;
+    margin-top: 4px;
+  }
+  .chart-wrap {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 18px 20px; margin-bottom: 22px;
+    height: 280px;
+  }
+  /* Renewal pipeline */
+  .pipeline-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 10px;
+  }
+  .pipeline-month {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px;
+    min-height: 180px;
+  }
+  .pipeline-month h5 {
+    font-size: 12px; color: var(--orange-soft);
+    font-weight: 600; margin-bottom: 10px;
+    text-transform: uppercase; letter-spacing: 0.8px;
+  }
+  .pipeline-item {
+    background: rgba(74,31,92,0.3);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-bottom: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    border-left: 3px solid var(--text-dim);
+  }
+  .pipeline-item.tier-critical { border-left-color: var(--red); }
+  .pipeline-item.tier-atrisk { border-left-color: var(--orange); }
+  .pipeline-item.tier-watch { border-left-color: #D4A017; }
+  .pipeline-item.tier-healthy { border-left-color: var(--green); }
+  .pipeline-item:hover { background: rgba(74,31,92,0.55); }
+  .pipeline-item .nm { font-weight: 500; }
+  .pipeline-item .dt {
+    font-size: 10px; color: var(--text-mute);
+    margin-top: 2px;
+  }
+  /* Insights */
+  .insight-grid {
+    display: grid; grid-template-columns: repeat(2, 1fr);
+    gap: 16px;
+  }
+  .insight-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 18px 20px;
+  }
+  .insight-card h4 {
+    font-size: 13px; font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .insight-card .desc {
+    font-size: 12px; color: var(--text-mute);
+    margin-bottom: 12px;
+  }
+  .insight-list { list-style: none; }
+  .insight-list li {
+    padding: 8px 0;
+    border-top: 1px solid rgba(255,255,255,0.04);
+    font-size: 12.5px;
+    display: flex; justify-content: space-between;
+    cursor: pointer;
+  }
+  .insight-list li:hover { color: var(--orange-soft); }
+  .insight-list li b {
+    color: var(--text); font-variant-numeric: tabular-nums;
+  }
+  /* Footer */
+  .footer {
+    text-align: center; padding: 30px;
+    font-size: 11px; color: var(--text-dim);
+    border-top: 1px solid var(--border);
+    margin-top: 40px;
+  }
+  /* Pane visibility */
+  .pane { display: none; }
+  .pane.active { display: block; }
+  /* Drop zone */
+  .drop-overlay {
+    position: fixed; inset: 0;
+    background: rgba(74,31,92,0.85);
+    backdrop-filter: blur(4px);
+    display: none; align-items: center; justify-content: center;
+    z-index: 2000;
+    flex-direction: column;
+    color: white;
+  }
+  .drop-overlay.show { display: flex; }
+  .drop-overlay .icon { font-size: 64px; margin-bottom: 16px; }
+  .drop-overlay .title { font-size: 28px; font-weight: 600; }
+  .drop-overlay .sub { font-size: 14px; opacity: 0.8; margin-top: 8px; }
+  /* Responsive */
+  @media (max-width: 900px) {
+    .hero-row { grid-template-columns: repeat(2, 1fr); }
+    .modal-grid, .insight-grid { grid-template-columns: 1fr; }
+    .modal-kpis { grid-template-columns: repeat(2, 1fr); }
+    .pipeline-grid { grid-template-columns: repeat(2, 1fr); }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="logo"></div>
+  <div class="brand">
+    <div class="brand-name">Pulse</div>
+    <div class="brand-tag">Red Points · CS Command Center</div>
+  </div>
+  <div class="topbar-meta">
+    <span id="dataInfo">42 accounts · loaded</span>
+    <button class="upload-btn" id="uploadBtn">⇪ Refresh from xlsx</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls" style="display:none">
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-pane="today">Today's Action Plan</div>
+  <div class="tab" data-pane="portfolio">All Accounts</div>
+  <div class="tab" data-pane="pipeline">Renewal Pipeline</div>
+  <div class="tab" data-pane="insights">Trends & Insights</div>
+</div>
+
+<div class="container">
+
+  <!-- HERO STATS -->
+  <div class="hero-row" id="heroRow"></div>
+
+  <!-- PANES -->
+  <div class="pane active" id="pane-today">
+    <div class="section-head">
+      <div>
+        <div class="section-title">Today's Action Plan</div>
+        <div class="section-sub">Top accounts ranked by intervention urgency × renewal proximity × trend velocity</div>
+      </div>
+    </div>
+    <div class="action-grid" id="actionGrid"></div>
+  </div>
+
+  <div class="pane" id="pane-portfolio">
+    <div class="section-head">
+      <div>
+        <div class="section-title">Portfolio</div>
+        <div class="section-sub">Click any row for the account deep-dive</div>
+      </div>
+    </div>
+    <div class="toolbar">
+      <input type="text" class="search-input" id="searchInput" placeholder="Search account...">
+      <button class="filter-pill active" data-filter="all">All</button>
+      <button class="filter-pill" data-filter="critical">Critical</button>
+      <button class="filter-pill" data-filter="atrisk">At Risk</button>
+      <button class="filter-pill" data-filter="watch">Watch</button>
+      <button class="filter-pill" data-filter="healthy">Healthy</button>
+      <button class="filter-pill" data-filter="urgent">Renewal &lt; 60d</button>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-sort="score">Health</th>
+            <th data-sort="customer">Account</th>
+            <th data-sort="status">Status</th>
+            <th data-sort="renewal">Renewal</th>
+            <th class="num" data-sort="mrr">MRR</th>
+            <th class="num" data-sort="q1_enf">Q1 Enf</th>
+            <th class="num" data-sort="q1_esr">Avg ESR</th>
+            <th>Trend</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="pane" id="pane-pipeline">
+    <div class="section-head">
+      <div>
+        <div class="section-title">Renewal Pipeline</div>
+        <div class="section-sub">Forecast view — next 6 months by renewal month, weighted by risk</div>
+      </div>
+    </div>
+    <div class="pipeline-grid" id="pipelineGrid"></div>
+  </div>
+
+  <div class="pane" id="pane-insights">
+    <div class="section-head">
+      <div>
+        <div class="section-title">Trends & Insights</div>
+        <div class="section-sub">Auto-detected movement across the portfolio — proactive triggers</div>
+      </div>
+    </div>
+    <div class="insight-grid" id="insightGrid"></div>
+  </div>
+
+</div>
+
+<!-- Account drilldown modal -->
+<div class="modal-bg" id="modal">
+  <div class="modal" id="modalContent"></div>
+</div>
+
+<!-- Drop overlay -->
+<div class="drop-overlay" id="dropOverlay">
+  <div class="icon">⇪</div>
+  <div class="title">Drop your CS Portfolio xlsx here</div>
+  <div class="sub">Worksheet + Find sheets will be parsed automatically</div>
+</div>
+
+<div class="footer">
+  Pulse v1.0 · CS Command Center for Red Points · Drag in an updated portfolio xlsx anytime to refresh.<br>
+  Health Score = 100 − [ESR penalty + detection drop + validation penalty + backlog penalty + renewal urgency + status penalty]
+</div>
+
+<script>
+/* ===== EMBEDDED PORTFOLIO DATA (default load) ===== */
+const EMBEDDED_DATA = [{"customer":"Arena SPA","renewal":"2026-06-30T00:00:00","csm_notes":"Priority: Find and remove fake websites and social media impersonations targeting their brand. Success = steady stream of confirmed infringements being taken down, with growing coverage on social channels and fake web domains. Client measures value by the number of removals actioned. They prioritize velocity of enforcements as every fake website means their final customers get scammed. ","status":"","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":3141,"q1_detections":3291,"q1_inf_val":888,"q1_enf":13,"q1_esr":71.15,"q1_validation":26.98268003646308,"months":[{"date":"2026-03-01T00:00:00","det":892,"inf":300,"enf":1,"esr":50.0,"no_enforcement":1,"aor_backlog":7,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":2035,"inf":533,"enf":12,"esr":92.30000000000001,"no_enforcement":0,"aor_backlog":143,"ior_backlog":39},{"date":"2026-05-01T00:00:00","det":364,"inf":55,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":34,"ior_backlog":9}]},{"customer":"Ballerina Farm Online LLC","renewal":"2026-09-29T00:00:00","csm_notes":"Priority: Detect and remove fake websites impersonating their brand. Success = confirmed infringements identified and taken down. Client is active on the board and measures value by enforcement outcomes (removals). Quality of what reaches them matters more than volume. Focus on ESR and detection Quality","status":"Assesment Done","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Detections are declining with slight fluctuations, while Asset validation is low. Since this client falls under website impersonation, a low asset validation rate is expected. the infringement validation and customer confirmation are strong, and enforcement is low as comapratively privious months. Overall, automation is working well, backlogs are minimal in AOR and IOR, and PC backlog remains low or empty. the customer is active on their board.","actions":"1. Should inform to CSM\n2. Review SKWs\n3. review AOR and IOR rules.","last_review":"2026-03-25T00:00:00","next_review":"2026-04-25T00:00:00","mrr":2000,"q1_detections":25,"q1_inf_val":10,"q1_enf":5,"q1_esr":58.35,"q1_validation":40.0,"months":[{"date":"2026-03-01T00:00:00","det":6,"inf":2,"enf":1,"esr":50.0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":18,"inf":8,"enf":4,"esr":66.7,"no_enforcement":0,"aor_backlog":2,"ior_backlog":2},{"date":"2026-05-01T00:00:00","det":1,"inf":0,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":0}]},{"customer":"BlueVine","renewal":"2026-09-07T00:00:00","csm_notes":"Priority: Not yet defined in detail \u2014 no specialist assigned. Likely brand protection against impersonation (FinTech context). Success = consistent detection and removal of fraudulent sites using the BlueVine brand. They prioritize velocity of enforcements as every fake website means their final customers get scammed. ","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"High","assessment":"Only 1 WI asset. 16 confirmed by customer in last 6 mo., 13 ENF, 7 on ENF backlog. Current PC backlog is 0. Very less detections so we should perform manual searches.","actions":"1. Run manual searches and try to populate PC backlog.","last_review":"2025-12-23T00:00:00","next_review":"","mrr":2000,"q1_detections":10,"q1_inf_val":9,"q1_enf":1,"q1_esr":50.0,"q1_validation":90.0,"months":[{"date":"2026-03-01T00:00:00","det":6,"inf":6,"enf":1,"esr":50.0,"no_enforcement":1,"aor_backlog":0,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":2,"inf":2,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":0,"ior_backlog":0},{"date":"2026-05-01T00:00:00","det":2,"inf":1,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":0}]},{"customer":"Borbonese SpA","renewal":"2026-07-31T00:00:00","csm_notes":"Priority: Protect luxury brand against counterfeits and marketplace infringements. Success = high-quality infringement confirmations and consistent enforcements. Client measures value by ESR and removal volume \u2014 both currently at near-100%, making this account a strong renewal.","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Automation percentage is very low. Client inactive since last 2 months. Prior to that he confirmed a lot. PC backlog is 36. We could check the quality of PC backlog and increase it if possible.","actions":"1. Check AOR/IOR rules (auto % is low)\n2. Check AOR backlog (52) and move items to PC if any.\n2. SKW quality review & manual searches (if we are missing some SKW)","last_review":"2025-12-23T00:00:00","next_review":"","mrr":2000,"q1_detections":5,"q1_inf_val":1,"q1_enf":0,"q1_esr":0,"q1_validation":20.0,"months":[{"date":"2026-03-01T00:00:00","det":1,"inf":0,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":0,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":4,"inf":1,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":0}]},{"customer":"BRION SISTERS","renewal":"2026-11-12T00:00:00","csm_notes":"Priority: Identify and remove marketplace listings selling counterfeit or unauthorised SOEUR products. Success = enforcements completed and confirmed infringements taken down. Client active on board; measures value by confirmed removals per period. They were recently upsold for Shein Domains, Temu, Aliexpress + 2 TMs, focus on those marketplaces and tackle backlog when possible","status":"Assesment Done","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Detections rate is highly inconsistent, showing significant fluctuations over time, and asset validation percentages are good as comparatively with past months. Infringement validation is good, and customer confirmation is less at ~43% in the current month, with good performance in past months. However, enforcement is low this month as comparatively previous months. Overall, automation is effective. There is low backlog in AOR and No backlog in IOR, while the PC backlog remains Empty. The customer is active on their board. ","actions":"1. Should inform CSM ( why cust have n't Confirmed anything ?)\n2. Manual Searches\n3. Review SKWs / Set New Keyword\n","last_review":"2026-03-25T00:00:00","next_review":"2026-04-25T00:00:00","mrr":3030,"q1_detections":78,"q1_inf_val":31,"q1_enf":8,"q1_esr":59.5,"q1_validation":39.743589743589745,"months":[{"date":"2026-03-01T00:00:00","det":43,"inf":14,"enf":6,"esr":85.7,"no_enforcement":3,"aor_backlog":3,"ior_backlog":1},{"date":"2026-04-01T00:00:00","det":27,"inf":16,"enf":2,"esr":33.300000000000004,"no_enforcement":9,"aor_backlog":4,"ior_backlog":3},{"date":"2026-05-01T00:00:00","det":8,"inf":1,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":5,"ior_backlog":1}]},{"customer":"Caswell Products LLC","renewal":"2027-07-09T00:00:00","csm_notes":"Priority: Find and remove replica/counterfeit product listings from marketplaces (especially TEMU, eBay). Success = increasing enforcement volume and shrinking backlog. Client measures value by takedowns delivered \u2014 adding new channels (TEMU) is directly aligned with their expectations.","status":"Assesment Done","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Detection volume is strong, but asset validation and infringement validation are low. Customer confirmations are also limited, while the enforcement rate is good. There is a high backlog in AOR, whereas the IOR backlog is under control. The PC backlog needs to increase, and there is more manual work on the PC board due to very low automation. The customer is active on their board.\n","actions":"1. Review SKWS / Set up new SKWs\n2. Review IOR rules\n3. Move valid listings from AOR / IOR to PC board\n","last_review":"2026-04-08T00:00:00","next_review":"2026-05-08T00:00:00","mrr":1200,"q1_detections":5300,"q1_inf_val":77,"q1_enf":9,"q1_esr":100.0,"q1_validation":1.4528301886792452,"months":[{"date":"2026-03-01T00:00:00","det":2981,"inf":46,"enf":7,"esr":100,"no_enforcement":6,"aor_backlog":724,"ior_backlog":52},{"date":"2026-04-01T00:00:00","det":2313,"inf":29,"enf":2,"esr":100,"no_enforcement":2,"aor_backlog":650,"ior_backlog":62},{"date":"2026-05-01T00:00:00","det":6,"inf":2,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":2,"ior_backlog":2}]},{"customer":"Employ Inc","renewal":"2027-04-24T00:00:00","csm_notes":"Priority: Increase volume and quality of detections, refine SKW strategies constantly and measure results, we brought irelevant results in the past and they complaint. Protect brand against impersonation or unauthorised use. Success = confirmed infringements identified and actioned. Client measures value by enforcement output, currently near zero, which is the core problem driving low engagement.","status":"In Progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"High","assessment":"Since September 2025, only 1 discarded by customer - customer totally inactive otherwise. Detections and  \"moved to PC\" are steady. PC backlog looks not too relevant. Suggestion currently is, running new manual searches and then adding quality and relevant results to the PC backlog.","actions":"1. Manual searches - add relevant items to PC.\n2. Inform Lucia that customer is inactive.","last_review":"2026-01-02T00:00:00","next_review":"","mrr":2150,"q1_detections":141,"q1_inf_val":4,"q1_enf":0,"q1_esr":0.0,"q1_validation":2.8368794326241136,"months":[{"date":"2026-03-01T00:00:00","det":71,"inf":2,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":18,"ior_backlog":5},{"date":"2026-04-01T00:00:00","det":63,"inf":2,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":32,"ior_backlog":9},{"date":"2026-05-01T00:00:00","det":7,"inf":0,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":5,"ior_backlog":1}]},{"customer":"Harvest Right","renewal":"2026-07-31T00:00:00","csm_notes":"Priority: Detect and remove counterfeit or grey-market freeze dryers sold under their brand. Success = consistent enforcement of confirmed infringements. ESR at 47% is the main gap, client measures value by actual takedowns, not just detections. Although detection is accurate, enforcement rates are not good","status":"In Progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Low","assessment":"Recently customer confirmed 105 in NOV which was the highest for 2025. Customer has been confirming consistently. Volume metrics are doing okay. %PAV is less. Backlogs are --> AOR:512, IOR:1, PC:28.","actions":"1. SKW Quality check.\n2. Move items from AOR to PC if feasible - add tags in the process and discard unwated results.","last_review":"2025-12-25T00:00:00","next_review":"","mrr":2094,"q1_detections":963,"q1_inf_val":129,"q1_enf":1,"q1_esr":25.0,"q1_validation":13.395638629283487,"months":[{"date":"2026-03-01T00:00:00","det":431,"inf":73,"enf":1,"esr":25.0,"no_enforcement":0,"aor_backlog":120,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":420,"inf":52,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":228,"ior_backlog":0},{"date":"2026-05-01T00:00:00","det":112,"inf":4,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":86,"ior_backlog":0}]},{"customer":"Haven Tents","renewal":"2026-07-31T00:00:00","csm_notes":"Priority: Find and remove counterfeit Haven Tents listings, with specific focus on TEMU and AliExpress (explicitly stated by client). Success = confirmed infringement removals from priority marketplaces. Client measures value by enforcement outcomes on those specific channels. Ensure we deliver as expected for those core markets and they will renew as their sentiment with RP is excellent. ","status":"In progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"- The volume of detections is stable but only around 40% gets validated in AOR.\n- Validation in IOR and PC is good.\n- Detections and validations are mostly automated across the funnel.\n- The customer has no automation in their board.\n- The ESR has been decreasing and the PPE has been increasing.\n- Backlog in AOR (in patent asset).","actions":"- Review AOR automation.\n- Review SKWs.\n- Check Image Recogniton model.\n- Manage AOR backlog.\n- Review customer's board.\n- Review No enforcement reasons.","last_review":"2026-02-06T00:00:00","next_review":"","mrr":1706.33905,"q1_detections":2082,"q1_inf_val":379,"q1_enf":78,"q1_esr":31.06666666666667,"q1_validation":18.203650336215176,"months":[{"date":"2026-03-01T00:00:00","det":1118,"inf":192,"enf":55,"esr":56.10000000000001,"no_enforcement":23,"aor_backlog":0,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":848,"inf":157,"enf":23,"esr":37.1,"no_enforcement":18,"aor_backlog":129,"ior_backlog":2},{"date":"2026-05-01T00:00:00","det":116,"inf":30,"enf":0,"esr":0,"no_enforcement":4,"aor_backlog":41,"ior_backlog":0}]},{"customer":"Honest Amish","renewal":"2026-11-12T00:00:00","csm_notes":"Priority: Identify and remove counterfeit or unauthorised Honest Amish products from marketplaces. Success = strong confirmation rates and enforcements actioned. Client currently has low enforcement-to-detection conversion \u2014 they measure value by how many listings actually get removed. Mercado Libre enforcements are not good. Constant backlog check if possible. ","status":"Under control","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Detection volume is high and remains steady, with good validation and strong infringement confirmation. However, customer confirmation and enforcement rates have been low recently. The client\u2019s board shows low volume, with several items being discarded, and backlog management in AOR/IOR remains an area to monitor as the client approaches renewal.","actions":"1. Check SKWs\n2. Check AOR/IOR rules\n3. Clean Backlog\n4. Suggest Key Indicators to CSM","last_review":"2026-03-26T00:00:00","next_review":"2026-04-26T00:00:00","mrr":2552.56,"q1_detections":749,"q1_inf_val":561,"q1_enf":89,"q1_esr":21.999999999999996,"q1_validation":74.89986648865154,"months":[{"date":"2026-03-01T00:00:00","det":282,"inf":208,"enf":71,"esr":58.199999999999996,"no_enforcement":45,"aor_backlog":12,"ior_backlog":1},{"date":"2026-04-01T00:00:00","det":389,"inf":304,"enf":18,"esr":7.8,"no_enforcement":49,"aor_backlog":14,"ior_backlog":9},{"date":"2026-05-01T00:00:00","det":78,"inf":49,"enf":0,"esr":0,"no_enforcement":1,"aor_backlog":11,"ior_backlog":14}]},{"customer":"Horseware Products","renewal":"2026-09-21T00:00:00","csm_notes":"Priority: Detect and enforce against counterfeit horse equipment listings. Success = growing detection volume, confirmed infringements, and enforcements completed. Client measures value by the overall number of removals \u2014 currently very low due to minimal detection volume. Volume expansion is the key lever.","status":"","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":1582.335,"q1_detections":52,"q1_inf_val":2,"q1_enf":0,"q1_esr":0,"q1_validation":3.8461538461538463,"months":[{"date":"2026-03-01T00:00:00","det":6,"inf":0,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":5,"ior_backlog":1},{"date":"2026-04-01T00:00:00","det":23,"inf":2,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":18,"ior_backlog":0},{"date":"2026-05-01T00:00:00","det":23,"inf":0,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":22,"ior_backlog":0}]},{"customer":"Joseph Ribkoff Inc","renewal":"2026-09-02T00:00:00","csm_notes":"Priority: Help with validation and automation as their backlog is huge, proposed managed services already -  Protect fashion brand against counterfeit clothing listings across marketplaces. Success = high infringement confirmation rate and enforcements delivered, no specific core marketplace as we\u00b4re delivering for all of them.  Client measures value by enforcement volume and detection quality, \u2014 currently only 55 total enforcements despite large detection pipeline. ","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":2098,"q1_detections":2869,"q1_inf_val":841,"q1_enf":0,"q1_esr":0,"q1_validation":29.313349599163473,"months":[{"date":"2026-03-01T00:00:00","det":960,"inf":289,"enf":0,"esr":0,"no_enforcement":6,"aor_backlog":121,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":1739,"inf":509,"enf":0,"esr":0,"no_enforcement":1,"aor_backlog":246,"ior_backlog":3},{"date":"2026-05-01T00:00:00","det":170,"inf":43,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":16,"ior_backlog":0}]},{"customer":"LANCASTER","renewal":"2026-10-13T00:00:00","csm_notes":"Priority: Increase detections volume & quality while ensuring we deliver strong ESR - Detect and remove counterfeit archery or outdoor products using the LANCASTER name. Success = growing detection volume and confirmed client-validated infringements. Client measures value by whether the platform surfaces real infringements \u2014 zero client confirmations in recent months is a concern.","status":"Under control","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Since its inception in October, detections for this client have remained at low levels, with a maximum of just 54 incidents. Performance over the last three months has been critical, with zero confirmations from the client. Although 100% automation has been achieved in the Asset and Infringement stages, this is non-existent on the client's board. There is currently no backlog, which is a direct consequence of the lack of detections and activity in general.\n\n","actions":"1. Review/ Set up New SKWs\n2. Review AOR/IOR Rules\n3. Manual Searches","last_review":"2026-03-26T00:00:00","next_review":"2026-04-26T00:00:00","mrr":1250,"q1_detections":5,"q1_inf_val":2,"q1_enf":0,"q1_esr":0,"q1_validation":40.0,"months":[{"date":"2026-03-01T00:00:00","det":3,"inf":2,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":1,"inf":0,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":0},{"date":"2026-05-01T00:00:00","det":1,"inf":0,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":0}]},{"customer":"Lancaster Archery Supply","renewal":"2026-08-31T00:00:00","csm_notes":"Priority: Low volume client that would like to see more infrignements our there - Success rates are good but low volume due to lack of infringements - SKW refinement would be highlt appreciated -  Identify and remove counterfeit archery equipment listings. Success = steady detection volume, strong asset and infringement validation, and enforcements completed. Client active and measures value by the quality of what reaches their board and the enforcement rate on confirmed cases.","status":"Assesment Done","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Detection volume is low in Nov and remains moderate with good asset validation and less infringement validation. Customer confirmation rate is  good compared to detections, but enforcement remains very low. Automation is strong across detection and validation processes, while infringement confirmation automation is still limited. Some backlog exists in AoR and IoR while PC backlog is empty, but overall operational activity is stable and the customer is active.\n","actions":"1. Manual Searches\n2. Review / Set up New SKWs\n3.  Clear Available AOR/IOR Backlog\n4. Review PC indicators with the CSM\n","last_review":"2026-04-03T00:00:00","next_review":"2026-05-03T00:00:00","mrr":1706.33905,"q1_detections":188,"q1_inf_val":52,"q1_enf":9,"q1_esr":77.10000000000001,"q1_validation":27.659574468085108,"months":[{"date":"2026-03-01T00:00:00","det":118,"inf":48,"enf":7,"esr":87.5,"no_enforcement":39,"aor_backlog":8,"ior_backlog":7},{"date":"2026-04-01T00:00:00","det":63,"inf":4,"enf":2,"esr":66.7,"no_enforcement":0,"aor_backlog":12,"ior_backlog":12},{"date":"2026-05-01T00:00:00","det":7,"inf":0,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":3,"ior_backlog":3}]},{"customer":"Leder Games","renewal":"2026-09-07T00:00:00","csm_notes":"Priority: Help with validation and automation as they now have huge backlogs due to POC change - Frugoo & Shopee main focus - Protect board game IP against counterfeit sellers and unauthorised listings. Success = consistent enforcement of confirmed infringements. Client measures value by takedown volume and the quality of detections, both currently solid, making this a renewalready account.","status":"In Progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Customer is not active since Dec. Only 2 negatively discarded by customer in Dec. No activity eversince. Non-enforceable rate is very high (376 NF vs. 100 ENF in last 6 mo.). Volume is slightly less in last 2 mo. but steady. Automation is satisfactory and %PAV, %PIV rates are good. Customer-confirmed infringement automation stands at 0.0%.","actions":"1. Let Lead/CSM know that customer is inactive since Dec (4 months)\n2. Let Lead/CSM know non-enf rate is very high.\n3. Since PC backlog is high, customer is inactive and PC automation is 0% - hence we can find indicator rules and suggest them to lead/CSM","last_review":"","next_review":"","mrr":2000,"q1_detections":1725,"q1_inf_val":1207,"q1_enf":0,"q1_esr":0.0,"q1_validation":69.97101449275362,"months":[{"date":"2026-03-01T00:00:00","det":420,"inf":226,"enf":0,"esr":0,"no_enforcement":1,"aor_backlog":1,"ior_backlog":79},{"date":"2026-04-01T00:00:00","det":1210,"inf":953,"enf":0,"esr":0,"no_enforcement":95,"aor_backlog":2,"ior_backlog":104},{"date":"2026-05-01T00:00:00","det":95,"inf":28,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":17}]},{"customer":"LimeLife by Alcone","renewal":"2027-03-28T00:00:00","csm_notes":"Priority: Maintain ESR levels, focus on EBAY, AMAZON and  WALMART - Remove fake LimeLife product listings and protect direct-sales brand integrity. Success = high enforcement rate and growing volume of confirmed infringements taken down. Client validates items at their board \u2014 measures value by the number of confirmed removals actioned per period.","status":"In progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Asset validation y automatizaci\u00f3n pueden mejorarse, se valida la mitad de lo que detectamos aunque no hay backog. El cliente va validando","actions":"Revisar keywords + rules (automatizar)","last_review":"2025-05-11T00:00:00","next_review":"","mrr":2286.37,"q1_detections":396,"q1_inf_val":275,"q1_enf":4,"q1_esr":39.300000000000004,"q1_validation":69.44444444444444,"months":[{"date":"2026-03-01T00:00:00","det":180,"inf":127,"enf":2,"esr":50.0,"no_enforcement":0,"aor_backlog":0,"ior_backlog":1},{"date":"2026-04-01T00:00:00","det":198,"inf":137,"enf":2,"esr":28.599999999999998,"no_enforcement":0,"aor_backlog":4,"ior_backlog":5},{"date":"2026-05-01T00:00:00","det":18,"inf":11,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":0,"ior_backlog":0}]},{"customer":"Lost Boy Entertainment","renewal":null,"csm_notes":"Priority: Focus on Shopee domains and unlock those marketplaces with low enforcements (e.g MELI)  Protect entertainment IP against counterfeit merchandise and unauthorised brand use. Success = steady enforcement flow and low backlog. Client is active and measures value by enforcement volume and ESR. ~50% non-enforceable rate is the main area to improve.","status":"","se_specialist":"","se_lead":"","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":0,"q1_detections":0,"q1_inf_val":0,"q1_enf":0,"q1_esr":0,"q1_validation":0,"months":[]},{"customer":"Lucky Egg Limited","renewal":"2026-08-30T00:00:00","csm_notes":"Priority: increase automation, high volume and quality of detections are crucial. Ebay, Lazada (increase ESR),  Shein (increase ESR), Amazon (increase ESR, core market), Aliexpres (same as amazon).  Scale enforcement against counterfeit Lucky Egg products across marketplaces. Success = maximum enforcement volume with high ESR. Client measures value by total enforcements and removal speed. This is a high-performing account with clear appetite for more volume.","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":2742.311535,"q1_detections":19010,"q1_inf_val":17886,"q1_enf":8184,"q1_esr":90.9,"q1_validation":94.08732246186217,"months":[{"date":"2026-03-01T00:00:00","det":1305,"inf":912,"enf":83,"esr":82.19999999999999,"no_enforcement":528,"aor_backlog":0,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":17474,"inf":16817,"enf":8101,"esr":99.6,"no_enforcement":1067,"aor_backlog":61,"ior_backlog":13},{"date":"2026-05-01T00:00:00","det":231,"inf":157,"enf":0,"esr":0,"no_enforcement":4,"aor_backlog":36,"ior_backlog":8}]},{"customer":"Melling Engine Parts","renewal":"2026-06-30T00:00:00","csm_notes":"Priority: Focus on Ebay and AMAZON (increase ESR here), Walmart - Remove counterfeit engine parts listed under the Melling brand. Success = high enforcement rate and zero EoH backlog. Client measures value by enforcements completed and removal speed. EoH backlog at 187 is directly against their success criteria.","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":2802.34,"q1_detections":8261,"q1_inf_val":2121,"q1_enf":27,"q1_esr":11.533333333333333,"q1_validation":25.6748577654037,"months":[{"date":"2026-03-01T00:00:00","det":3646,"inf":1108,"enf":22,"esr":28.199999999999996,"no_enforcement":7,"aor_backlog":27,"ior_backlog":324},{"date":"2026-04-01T00:00:00","det":4265,"inf":844,"enf":5,"esr":6.4,"no_enforcement":5,"aor_backlog":11,"ior_backlog":841},{"date":"2026-05-01T00:00:00","det":350,"inf":169,"enf":0,"esr":0,"no_enforcement":1,"aor_backlog":1,"ior_backlog":43}]},{"customer":"Mora Ceramics Claymens LLC","renewal":"2029-04-13T00:00:00","csm_notes":"Priority: focus on MELI, Amazon, Shein, increase ESR, Review detection quality -  Identify and remove counterfeit ceramic or craft product listings. Success = confirmed infringements actioned, especially on marketplace channels. Client relies on manual confirmation \u2014 they measure value by the volume of genuine infringements surfaced and removed. Low inf val (21%) means most detections aren't reaching their expectation.","status":"In progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Volumen que se valida en AOR se descarta en IOR. Backlog constante en AOR, cliente activo","actions":"Revisar rules + gestionar backlogs","last_review":"2025-11-24T00:00:00","next_review":"","mrr":2500,"q1_detections":13638,"q1_inf_val":2358,"q1_enf":382,"q1_esr":41.033333333333324,"q1_validation":17.289925208974925,"months":[{"date":"2026-03-01T00:00:00","det":5765,"inf":1046,"enf":265,"esr":45.2,"no_enforcement":403,"aor_backlog":117,"ior_backlog":27},{"date":"2026-04-01T00:00:00","det":6015,"inf":1062,"enf":84,"esr":30.099999999999998,"no_enforcement":682,"aor_backlog":237,"ior_backlog":75},{"date":"2026-05-01T00:00:00","det":1858,"inf":250,"enf":33,"esr":47.8,"no_enforcement":86,"aor_backlog":166,"ior_backlog":133}]},{"customer":"Nail Alliance LLC","renewal":"2026-07-13T00:00:00","csm_notes":"Priority: Amazon (ESR) - Automation for validation as they barely validate - Remove counterfeit or unauthorised nail products sold under Alliance brands. Success = growing enforcement volume from a strong detection base. Client measures value by enforcements delivered \u2014 473 AoR backlog means confirmed infringements are sitting unacted, directly against their expectations.","status":"Assesment Done","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Detections and validations are good, with around half of the assets validated and strong infringement identification. However, low customer confirmations are impacting enforcement, which has been zero in recent months. Automation is good, but there is a large AOR backlog, while IOR is under control and the PC board has a healthy volume. The customer primarily validated manually from July to September, after which engagement dropped significantly.\n\nThe client is barely confirming or discarding incidents.\n\nThere are 1,288 incidents in the customer board dating from before 2024, and only around 500 from 2025 onwards","actions":"1. Clear AOR & IOR backlog & Move Valid Listings to The PC Board.\n2. Perform manual searches to check if we are missing any relevant detections.\n3. Discard old incidents from the customer board (already checked with the CSM)\n4. Review the QBR in Salesforce to confirm if it is available and check its details.","last_review":"2026-04-17T00:00:00","next_review":"2026-05-17T00:00:00","mrr":1890,"q1_detections":6147,"q1_inf_val":830,"q1_enf":0,"q1_esr":0,"q1_validation":13.502521555230192,"months":[{"date":"2026-03-01T00:00:00","det":870,"inf":309,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":267,"ior_backlog":61},{"date":"2026-04-01T00:00:00","det":4332,"inf":406,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":3540,"ior_backlog":79},{"date":"2026-05-01T00:00:00","det":945,"inf":115,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":751,"ior_backlog":2}]},{"customer":"Norwex HQ","renewal":"2026-05-22T00:00:00","csm_notes":"Priority:Automation for validation as they barely validate - focus on Shopee domains, ebay and lazada -  Protect direct-sales brand against counterfeit and grey-market Norwex products. Success = confirmed infringements actioned automatically and reported clearly. Client is not active on the board but expects automation to deliver results. They measure value by enforcement volume without needing to manually confirm \u2014 automation rate is the key metric for them.","status":"","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":2465.74,"q1_detections":5799,"q1_inf_val":1914,"q1_enf":3,"q1_esr":30.0,"q1_validation":33.0056906363166,"months":[{"date":"2026-03-01T00:00:00","det":3084,"inf":952,"enf":3,"esr":60.0,"no_enforcement":1,"aor_backlog":0,"ior_backlog":74},{"date":"2026-04-01T00:00:00","det":2364,"inf":851,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":65},{"date":"2026-05-01T00:00:00","det":351,"inf":111,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":0,"ior_backlog":7}]},{"customer":"Oink Games GmbH","renewal":"2026-08-04T00:00:00","csm_notes":"Priority: Detect and remove counterfeit board game listings. Success = growing enforcement volume and high-quality detections reaching their board. Client measures value by confirmed infringement removals. Asset validation at 60% means too many detections aren't confirming as their IP.","status":"Assesment Done","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Detections are steady, and asset validation percentages are moderate with a stable trend. Infringement validation is strong, and customer confirmation is excellent at 100% in the current month, with good performance in past months as comapratively privious months. However, enforcement is low this month. Overall, automation is effective. There is some backlog in AOR and IOR, while the PC backlog remains high. The customer is actively engaged on their board.","actions":"1. Backlog Mangement\n2. Check Customer Discard\n3. Ask CSM (Why Customer Discarding ? )","last_review":"2026-03-25T00:00:00","next_review":"2026-04-25T00:00:00","mrr":3213.8,"q1_detections":2799,"q1_inf_val":1075,"q1_enf":5,"q1_esr":20.366666666666667,"q1_validation":38.406573776348694,"months":[{"date":"2026-03-01T00:00:00","det":1333,"inf":581,"enf":4,"esr":50.0,"no_enforcement":5,"aor_backlog":29,"ior_backlog":2},{"date":"2026-04-01T00:00:00","det":1237,"inf":383,"enf":1,"esr":11.1,"no_enforcement":7,"aor_backlog":17,"ior_backlog":3},{"date":"2026-05-01T00:00:00","det":229,"inf":111,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":7,"ior_backlog":4}]},{"customer":"Pegador GmbH","renewal":"2026-08-14T00:00:00","csm_notes":"Priority: Remove counterfeit Pegador streetwear listings from marketplaces. Success = maximum enforcement volume with fast removal speed. Client measures value by total enforcements and how quickly listings come down. 2,710 enforcements is strong, but declining detections and low inf val are risks against their expectations.","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Automation is good. Client is active. A few indicators are also set. Everything looks good - a few problems are noted below --> The \"moved to PC\" and volume is trending down so we should do manual searches and increase PC volume which is currently 73. %PIV is 35% only.","actions":"1. Do manual searches to increase volume - and consequently \"moved to PC\".\n2. Do an IOR rules review to see why the %PIV is 35%.\n3. AOR backlog is 400 ish. Clear it OR move items to PC if relevant. Tune the rules accordingly.","last_review":"2025-12-18T00:00:00","next_review":"","mrr":2295,"q1_detections":4400,"q1_inf_val":609,"q1_enf":1,"q1_esr":100.0,"q1_validation":13.84090909090909,"months":[{"date":"2026-03-01T00:00:00","det":2230,"inf":375,"enf":1,"esr":100,"no_enforcement":4,"aor_backlog":301,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":1874,"inf":199,"enf":0,"esr":0,"no_enforcement":1,"aor_backlog":187,"ior_backlog":1},{"date":"2026-05-01T00:00:00","det":296,"inf":35,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":47,"ior_backlog":7}]},{"customer":"Perlick Corporation","renewal":"2026-10-31T00:00:00","csm_notes":"Priority: Find and remove counterfeit or grey-market Perlick products. Success = enforcements completed and AoR backlog cleared. Client measures value by the number of listings removed \u2014 270 AoR backlog and only 17 total enforcements is a serious gap from what they would expect.","status":"Waiting for answer","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Mucho backlog en pending donde la mayoria lo descarta","actions":"Analizar que descart el cliente + proponer rules de descarte","last_review":"2025-10-29T00:00:00","next_review":"","mrr":2546.93,"q1_detections":790,"q1_inf_val":179,"q1_enf":3,"q1_esr":37.5,"q1_validation":22.658227848101266,"months":[{"date":"2026-03-01T00:00:00","det":252,"inf":93,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":4,"ior_backlog":19},{"date":"2026-04-01T00:00:00","det":282,"inf":77,"enf":3,"esr":37.5,"no_enforcement":0,"aor_backlog":11,"ior_backlog":12},{"date":"2026-05-01T00:00:00","det":256,"inf":9,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":0,"ior_backlog":29}]},{"customer":"Pop N Go","renewal":"2026-10-09T00:00:00","csm_notes":"Priority: Protect the Pop N Go brand against counterfeits on marketplaces. Success = confirmed infringement removals at a meaningful rate. Client measures value by enforcement rate and removal volume. ESR at 57% means nearly half of enforcement attempts are failing \u2014 that's the gap to close.","status":"Assesment Done","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Detection volume is moderate with good validation, while infringement confirmation remains strong. However, the Customer confirmation and enforcement rates are low and need improvement. Automation and activity are good, but some backlog in AOR and IOR should be reduced to move valid listings to the PC board. Customers are active on their board.\n\n","actions":"1. Review SKWs\n2. Backlog manage\n","last_review":"2026-03-26T00:00:00","next_review":"2026-04-26T00:00:00","mrr":2500,"q1_detections":1582,"q1_inf_val":711,"q1_enf":25,"q1_esr":50.949999999999996,"q1_validation":44.94310998735778,"months":[{"date":"2026-03-01T00:00:00","det":790,"inf":363,"enf":12,"esr":57.099999999999994,"no_enforcement":42,"aor_backlog":72,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":680,"inf":301,"enf":13,"esr":44.800000000000004,"no_enforcement":30,"aor_backlog":53,"ior_backlog":62},{"date":"2026-05-01T00:00:00","det":112,"inf":47,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":15,"ior_backlog":6}]},{"customer":"Rocky Brands","renewal":"2026-05-31T00:00:00","csm_notes":"Priority: Detect and remove fake Rocky Brands footwear and workwear listings. Success = consistent enforcement on website impersonations and marketplace counterfeits. Client measures value by the number of confirmed fake sites taken down. 30 enforcements in 6 months is modest but positive for this scope.","status":"In Progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"High","assessment":"0 PC backlog. 61 confirmed cases by customer in last 6 mo. Customer is active. There is an urgent need to bump up the volume and increase PC backlog (if any impersonators are out there.)","actions":"1. Inform Lucia that PC backlog is 0.\n2. Check if AOR / IOR has items and if yes move to PC (relevant ones only)\n3. Run manual searches and bump up volume","last_review":"2025-12-26T00:00:00","next_review":"","mrr":2100,"q1_detections":25,"q1_inf_val":20,"q1_enf":0,"q1_esr":0.0,"q1_validation":80.0,"months":[{"date":"2026-03-01T00:00:00","det":9,"inf":8,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":13,"inf":11,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":0,"ior_backlog":2},{"date":"2026-05-01T00:00:00","det":3,"inf":1,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":0,"ior_backlog":1}]},{"customer":"Safariland LLC","renewal":"2026-09-30T00:00:00","csm_notes":"Priority: Remove counterfeit or infringing law enforcement equipment listed under Safariland brands. Success = high asset match accuracy and strong enforcement volume. Client measures value by genuine infringements found and removed. Asset val at 20% means 80% of detections aren't their products \u2014 a major mismatch from expectations.","status":"","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":4004.43,"q1_detections":8129,"q1_inf_val":883,"q1_enf":43,"q1_esr":33.56666666666666,"q1_validation":10.862344691844015,"months":[{"date":"2026-03-01T00:00:00","det":3953,"inf":493,"enf":23,"esr":43.4,"no_enforcement":110,"aor_backlog":260,"ior_backlog":73},{"date":"2026-04-01T00:00:00","det":3614,"inf":331,"enf":18,"esr":39.1,"no_enforcement":53,"aor_backlog":649,"ior_backlog":46},{"date":"2026-05-01T00:00:00","det":562,"inf":59,"enf":2,"esr":18.2,"no_enforcement":14,"aor_backlog":83,"ior_backlog":19}]},{"customer":"Springfield Inc","renewal":"2026-06-13T00:00:00","csm_notes":"Priority: Protect the Springfield Armory brand against counterfeit or unauthorised firearm accessories and branded merchandise. Success = enforcements completed on confirmed infringements. Client measures value by actual removals \u2014 103 non-enforceable vs 2 enforced in 6 months means the platform is not delivering their expected outcome.","status":"In Progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"High","assessment":"If we see customer acitivty on PC in last year, customer has heavily discarded. Confirmations are less. NOV, DEC (last 2 mo., customer has not confirmed at all). Hence, there is potentially a quality issue on PC. Volumes and \"moved to PC\" are also trending downward. Along with that NON-ENF rate is super high (55 NENF vs. 5 ENF in last 6 mo.).","actions":"1. Inform Lucia that customer discards > confirms in last 12 mo., customer inactive in last 2 mo., unacceptably high non-enforceable rate.\n2. Review quality on PC board and take steps earlier in pipeline to increase customer confirms.","last_review":"2026-01-08T00:00:00","next_review":"","mrr":2187.97,"q1_detections":1081,"q1_inf_val":241,"q1_enf":6,"q1_esr":100.0,"q1_validation":22.294172062904718,"months":[{"date":"2026-03-01T00:00:00","det":446,"inf":75,"enf":6,"esr":100,"no_enforcement":26,"aor_backlog":12,"ior_backlog":35},{"date":"2026-04-01T00:00:00","det":585,"inf":155,"enf":0,"esr":0,"no_enforcement":1,"aor_backlog":15,"ior_backlog":35},{"date":"2026-05-01T00:00:00","det":50,"inf":11,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":4,"ior_backlog":4}]},{"customer":"Sticker Mule LLC","renewal":"2026-09-11T00:00:00","csm_notes":"Priority: Detect and remove counterfeit or copycat sticker and merchandise products. Success = consistent enforcement on confirmed infringements. Client measures value by enforcement rate and detection quality \u2014 both currently near perfect, making this a strong renewal candidate.","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":2000,"q1_detections":5308,"q1_inf_val":4461,"q1_enf":1137,"q1_esr":74.86666666666667,"q1_validation":84.04295403165034,"months":[{"date":"2026-03-01T00:00:00","det":1470,"inf":1442,"enf":271,"esr":95.1,"no_enforcement":802,"aor_backlog":7,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":3486,"inf":2728,"enf":842,"esr":97.5,"no_enforcement":1339,"aor_backlog":498,"ior_backlog":158},{"date":"2026-05-01T00:00:00","det":352,"inf":291,"enf":24,"esr":32.0,"no_enforcement":101,"aor_backlog":60,"ior_backlog":0}]},{"customer":"TDJ Buyer LLC Dba Christensen Arms","renewal":"2026-09-01T00:00:00","csm_notes":"Priority: Protect the Christensen Arms brand against counterfeit rifle components and accessories. Success = growing detection volume and confirmed infringement removals. Client measures value by enforcement outcomes \u2014 account is still early stage but trending positively.","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":3030.15,"q1_detections":1934,"q1_inf_val":49,"q1_enf":0,"q1_esr":0,"q1_validation":2.5336091003102377,"months":[{"date":"2026-03-01T00:00:00","det":948,"inf":29,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":2,"ior_backlog":1},{"date":"2026-04-01T00:00:00","det":188,"inf":17,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":43,"ior_backlog":3},{"date":"2026-05-01T00:00:00","det":798,"inf":3,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":767,"ior_backlog":1}]},{"customer":"Thomann GmbH","renewal":"2026-09-10T00:00:00","csm_notes":"Priority: Remove counterfeit or unauthorised music equipment sold under the Thomann brand or mimicking their store. Success = high enforcement volume with strong detection-to-removal conversion. Client measures value by enforcement outcomes \u2014 621 enforcements on focused detections shows they prioritise quality over raw volume.","status":"","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":2308.33,"q1_detections":437,"q1_inf_val":273,"q1_enf":35,"q1_esr":92.65,"q1_validation":62.47139588100686,"months":[{"date":"2026-03-01T00:00:00","det":197,"inf":115,"enf":8,"esr":88.9,"no_enforcement":6,"aor_backlog":6,"ior_backlog":4},{"date":"2026-04-01T00:00:00","det":194,"inf":128,"enf":27,"esr":96.39999999999999,"no_enforcement":1,"aor_backlog":17,"ior_backlog":7},{"date":"2026-05-01T00:00:00","det":46,"inf":30,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":1,"ior_backlog":0}]},{"customer":"ToLife Technologies Pty Ltd","renewal":"2026-12-09T00:00:00","csm_notes":"Priority: Remove counterfeit ToLife product listings from marketplaces at scale. Success = maximum enforcements with fast removal speed. Client measures value by enforcement volume \u2014 8,201 enforcements is impressive, but the 72% non-enforceable rate means most confirmed infringements can't be actioned, which is the key unresolved problem.","status":"In Progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Low","assessment":"All metrics like volume, quality, automation are great. Further, items are being cosnsitently moved to PC and customer is pretty active too. The only problem is very high non-enforceable rate. In the last 6 mo., 22.4k infringements have been confirmed out of which 16.1k were non-enforceable, only 4.7k were enforced.","actions":"1. Inform Lucia about a very high non-enforceable rate (16k items non-enforceable in last 6 mo. - huge loss of opportunity)","last_review":"2025-12-26T00:00:00","next_review":"","mrr":2100,"q1_detections":9108,"q1_inf_val":5801,"q1_enf":384,"q1_esr":30.9,"q1_validation":63.69126043039086,"months":[{"date":"2026-03-01T00:00:00","det":4757,"inf":2614,"enf":273,"esr":51.9,"no_enforcement":1961,"aor_backlog":7,"ior_backlog":3},{"date":"2026-04-01T00:00:00","det":3843,"inf":2906,"enf":107,"esr":31.900000000000002,"no_enforcement":2433,"aor_backlog":21,"ior_backlog":8},{"date":"2026-05-01T00:00:00","det":508,"inf":281,"enf":4,"esr":8.9,"no_enforcement":152,"aor_backlog":62,"ior_backlog":2}]},{"customer":"Universal Handicraft Inc","renewal":"2027-04-30T00:00:00","csm_notes":"Priority: Remove counterfeit handicraft and home d\u00e9cor listings infringing on their brand. Success = reduced AoR backlog, strong enforcement rate, and growing client confirmation activity. Client measures value by enforcements delivered \u2014 792 AoR backlog and very low client automation means their board is not reflecting the value being generated.","status":"In Progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Low","assessment":"The account is doing well. Detections and \"moved to PC\" are steady. Very high confirmations and customer is active. Currently PC backlog is only 12 so we need to make sure the trend in Dec 25, continues and PC keeps getting filled. %PAV is 50% so we could review SKW quality.","actions":"1. Review SKW quality (as %PAV is 50%)\n2. Check if we are missing a SKW or two - if yes configure it because PC backlog is current low.","last_review":"2026-01-06T00:00:00","next_review":"","mrr":2260.779797,"q1_detections":1972,"q1_inf_val":418,"q1_enf":297,"q1_esr":60.26666666666666,"q1_validation":21.196754563894523,"months":[{"date":"2026-03-01T00:00:00","det":1113,"inf":200,"enf":162,"esr":96.39999999999999,"no_enforcement":21,"aor_backlog":192,"ior_backlog":15},{"date":"2026-04-01T00:00:00","det":802,"inf":197,"enf":135,"esr":84.39999999999999,"no_enforcement":18,"aor_backlog":147,"ior_backlog":13},{"date":"2026-05-01T00:00:00","det":57,"inf":21,"enf":0,"esr":0,"no_enforcement":2,"aor_backlog":15,"ior_backlog":6}]},{"customer":"World Wide Shoes LLP","renewal":"2027-09-01T00:00:00","csm_notes":"Priority: Remove counterfeit or infringing footwear listings from marketplaces. Success = client-confirmed infringements actioned and removed at scale. Client measures value by enforcement volume \u2014 but they've been disengaged since August, which means the 3,900 PC backlog isn't being reviewed. Value isn't landing because the client isn't completing their part of the process.","status":"In Progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Incoming volume is great. Large PC backlog (3900). Customer hasn't been active since August. Rest all metrics are fine, just that customer is largely not confirming.","actions":"1. Inform Lucia, customer not active in last 4 months (almost no confirmations, very less discards)\n2. Review PC quality to see if that is not why customer is not confirming","last_review":"2025-12-24T00:00:00","next_review":"","mrr":2083.33,"q1_detections":5613,"q1_inf_val":2100,"q1_enf":0,"q1_esr":0.0,"q1_validation":37.41314804917157,"months":[{"date":"2026-03-01T00:00:00","det":3294,"inf":968,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":613,"ior_backlog":99},{"date":"2026-04-01T00:00:00","det":1886,"inf":982,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":115,"ior_backlog":5},{"date":"2026-05-01T00:00:00","det":433,"inf":150,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":122,"ior_backlog":1}]},{"customer":"Yepoda","renewal":"2026-07-28T00:00:00","csm_notes":"Priority: Remove fake websites and social media impersonations (including Meta ads) targeting the Yepoda skincare brand. Success = fake sites and impersonating accounts taken down, and fraudulent Meta ads stopped. Client measures value by the number of confirmed fakes removed and speed of takedown \u2014 particularly on Meta ads where scammed customers are a direct business concern.","status":"Assessment done","se_specialist":"Lorena Sol\u00e9","se_lead":"Lucia Pinedo","forecast":"High","assessment":"- Scope of support: impersonations (both SM and SW) and Meta ads.\n- The client only confirms a small fraction of what's detected.\n- Only around half of detections are validated in AOR.\n- All incidents are validated byrules in AOR and IOR.\n- The customer has no automation in their board.\n- Current backlog in the customer's board due to recent modification of Meta ads rules.\n- ESR is good but PPE is very high.","actions":"- Review SKWs.\n- Review AOR automation.\n- Review customer discards.\n","last_review":"","next_review":"","mrr":1750,"q1_detections":656,"q1_inf_val":437,"q1_enf":7,"q1_esr":45.46666666666666,"q1_validation":66.61585365853658,"months":[{"date":"2026-03-01T00:00:00","det":210,"inf":140,"enf":3,"esr":100,"no_enforcement":0,"aor_backlog":0,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":394,"inf":265,"enf":4,"esr":36.4,"no_enforcement":0,"aor_backlog":1,"ior_backlog":1},{"date":"2026-05-01T00:00:00","det":52,"inf":32,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":4,"ior_backlog":0}]},{"customer":"Bay Tek","renewal":"2026-11-11T00:00:00","csm_notes":"Priority: Remove counterfeit or infringing Bay Tek arcade game listings and branded merchandise. Success = growing enforcement volume and confirmed infringement removals. Client is active and confirming listings \u2014 they measure value by how many infringing items are actioned per period. Non-enforceable ratio needs to improve.","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"%PAV and %PIV is moderate. Considering it is only Counterfeit/BA account, this could be higher. Customer is active. Good enforcements in last 6 mo. PC backlog is 109. Detections, \"moved to PC\" are steady - although they could be better. All customer activity on PC board (confirm/discard) in last 12 mo. is manual - would be great to set some indicators.","actions":"1. Inform Lucia regarding manual customer activity.\n2. Find indicators\n3. SKW Quality - to improve %PAV which is ~65%. Set a couple of more SKW that we are missing.\n4. AOR/IOR rules review (to increase %PAV and %PIV which are around 65%)","last_review":"2025-12-19T00:00:00","next_review":"","mrr":1950,"q1_detections":1595,"q1_inf_val":464,"q1_enf":25,"q1_esr":67.65,"q1_validation":29.09090909090909,"months":[{"date":"2026-03-01T00:00:00","det":856,"inf":269,"enf":21,"esr":55.300000000000004,"no_enforcement":74,"aor_backlog":2,"ior_backlog":53},{"date":"2026-04-01T00:00:00","det":675,"inf":167,"enf":4,"esr":80.0,"no_enforcement":16,"aor_backlog":43,"ior_backlog":11},{"date":"2026-05-01T00:00:00","det":64,"inf":28,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":4,"ior_backlog":3}]},{"customer":"Gudrun Sjoden Design and Produktion AB","renewal":"2026-12-01T00:00:00","csm_notes":"Priority: Protect Gudrun Sj\u00f6den's textile and fashion designs against counterfeit or copycat products. Success = confirmed infringement removals from their core channels. Client measures value by relevant detections reaching their board and being enforced \u2014 currently almost none are passing asset validation (8.7%), meaning the platform is not delivering against their expectations.","status":"","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":2810,"q1_detections":1857,"q1_inf_val":120,"q1_enf":0,"q1_esr":0.0,"q1_validation":6.462035541195476,"months":[{"date":"2026-03-01T00:00:00","det":1488,"inf":37,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":0,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":300,"inf":74,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":18,"ior_backlog":0},{"date":"2026-05-01T00:00:00","det":69,"inf":9,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":42,"ior_backlog":0}]},{"customer":"Home Art and Sales Services AG","renewal":"2026-11-30T00:00:00","csm_notes":"Priority: Remove infringing or counterfeit home d\u00e9cor and art products from marketplaces. Success = confirmed infringements actioned and AoR backlog cleared. Client is active and confirming items \u2014 they measure value by enforcement outcomes per confirmed infringement. High backlog and 53% inf val means value delivery is inconsistent.","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":2118.93,"q1_detections":3353,"q1_inf_val":299,"q1_enf":33,"q1_esr":63.33333333333333,"q1_validation":8.917387414255892,"months":[{"date":"2026-03-01T00:00:00","det":1110,"inf":149,"enf":18,"esr":90.0,"no_enforcement":29,"aor_backlog":492,"ior_backlog":7},{"date":"2026-04-01T00:00:00","det":2091,"inf":123,"enf":15,"esr":100,"no_enforcement":22,"aor_backlog":1518,"ior_backlog":13},{"date":"2026-05-01T00:00:00","det":152,"inf":27,"enf":0,"esr":0,"no_enforcement":5,"aor_backlog":97,"ior_backlog":20}]},{"customer":"Lyle and Scott Limited","renewal":"2027-02-01T00:00:00","csm_notes":"Priority: Remove counterfeit and trademark-infringing Lyle & Scott clothing listings from marketplaces. Success = high-volume enforcements and fast removal of confirmed fakes. Client measures value by how many infringing listings are taken down \u2014 37,998 avg monthly detections but only 223 enforcements is a complete mismatch with what they signed up for.","status":"Not started","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"","actions":"","last_review":"","next_review":"","mrr":1632.71,"q1_detections":106451,"q1_inf_val":32378,"q1_enf":11,"q1_esr":21.35,"q1_validation":30.41587209138477,"months":[{"date":"2026-03-01T00:00:00","det":42256,"inf":11415,"enf":9,"esr":27.3,"no_enforcement":30,"aor_backlog":527,"ior_backlog":83},{"date":"2026-04-01T00:00:00","det":55382,"inf":19401,"enf":2,"esr":15.4,"no_enforcement":51,"aor_backlog":1143,"ior_backlog":100},{"date":"2026-05-01T00:00:00","det":8813,"inf":1562,"enf":0,"esr":0,"no_enforcement":4,"aor_backlog":416,"ior_backlog":5}]},{"customer":"Marc Cain GmbH","renewal":"2026-08-27T00:00:00","csm_notes":"Priority: Detect and remove counterfeit Marc Cain fashion listings from marketplaces. Success = confirmed infringements actioned and removed at a meaningful rate. Client measures value by enforcement outcomes \u2014 inf val at 21% means nearly all detections are failing the quality threshold before reaching them, which is the root cause of low value delivered.","status":"In Progress","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"%PAV is 52% and %PIV is 18% only. Volume and \"moved to PC\" is steady. Customer has been active in the last few months but he is discarding more than confirming.\nWe have carried out manual searches, and the images found have been added to Confluence so we can continue running Google image searches. The images were taken from the client\u2019s official website and from fake sites we identified along the way.\n\nWe also reviewed the SKWs and added three new ones for website impersonation. In addition, we reviewed the client\u2019s board, where there were incidents that had nothing to do with the client\u2019s brand.","actions":"1. SKW Quality review. (low %PAV)\n2. AOR/IOR rule review (very low %PAV, %PIV)\n3. Move items from AOR to PC (PC backlog only 5, AOR backlog 1k+)\n4. Manual searches (pc backlog 5 -> increase detections & subsequently pc backlog)","last_review":"2026-01-21T00:00:00","next_review":"","mrr":2000,"q1_detections":2540,"q1_inf_val":206,"q1_enf":0,"q1_esr":0,"q1_validation":8.11023622047244,"months":[{"date":"2026-03-01T00:00:00","det":938,"inf":102,"enf":0,"esr":0,"no_enforcement":2,"aor_backlog":17,"ior_backlog":0},{"date":"2026-04-01T00:00:00","det":1424,"inf":84,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":47,"ior_backlog":0},{"date":"2026-05-01T00:00:00","det":178,"inf":20,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":8,"ior_backlog":0}]},{"customer":"Marset Iluminacion SA","renewal":"2027-01-31T00:00:00","csm_notes":"Priority: Remove counterfeit or infringing Marset lighting products and designs from marketplaces. Success = confirmed infringement removals and AoR backlog reduced. Client forecast is Low \u2014 they are measuring value by enforcement actions completed and are not seeing enough of them relative to the 2,600 AoR backlog accumulating.","status":"Assesment Done","se_specialist":"Sagar Londhe","se_lead":"Lucia Pinedo","forecast":"Medium","assessment":"Validation increase in Oct and Dec, lower in other months. Infringement validation good. Enforcement rate low. Backlog in AoR high nned to clear. IoR backlog under control. Automation is good. Pending Confirmation backlog low. Customer confirmations good. Customers are active on the board.\n","actions":"Note : IPR Patent Documenst are Expired for Ginger Wall Asset\n1. Clean AOR & IOR Backlog\n2. Review AOR / IOR rules\n3. Review SKWs\n4. Inform the CSM that the enforcement ratio is low.\n","last_review":"2026-04-01T00:00:00","next_review":"2026-05-01T00:00:00","mrr":1194.58,"q1_detections":1935,"q1_inf_val":352,"q1_enf":59,"q1_esr":43.4,"q1_validation":18.191214470284237,"months":[{"date":"2026-03-01T00:00:00","det":1418,"inf":294,"enf":52,"esr":62.7,"no_enforcement":176,"aor_backlog":198,"ior_backlog":15},{"date":"2026-04-01T00:00:00","det":468,"inf":54,"enf":7,"esr":24.099999999999998,"no_enforcement":2,"aor_backlog":144,"ior_backlog":14},{"date":"2026-05-01T00:00:00","det":49,"inf":4,"enf":0,"esr":0,"no_enforcement":0,"aor_backlog":26,"ior_backlog":0}]}];
+
+/* ===== STATE ===== */
+let STATE = {
+  data: EMBEDDED_DATA,
+  filter: 'all',
+  sort: 'score',
+  sortDir: 'desc',
+  search: '',
+  today: new Date(2026, 4, 14)  // 14 May 2026
+};
+
+/* ===== HEALTH SCORE ENGINE ===== */
+function daysToRenewal(iso) {
+  if (!iso) return null;
+  const d = new Date(iso.split('T')[0]);
+  return Math.round((d - STATE.today) / 86400000);
+}
+
+function computeHealth(a) {
+  let score = 100;
+  const reasons = [];
+  const months = (a.months || []).filter(m => m.det !== undefined);
+
+  // ESR analysis (last month with non-zero activity)
+  const recentMonth = months.length ? months[months.length-1] : null;
+  const prevMonth = months.length >= 2 ? months[months.length-2] : null;
+  const lastEsr = recentMonth ? recentMonth.esr : 0;
+
+  if (months.length && a.q1_enf > 0) {
+    if (a.q1_esr < 25) { score -= 28; reasons.push(`Avg ESR ${a.q1_esr.toFixed(1)}% (severe)`); }
+    else if (a.q1_esr < 50) { score -= 15; reasons.push(`Avg ESR ${a.q1_esr.toFixed(1)}% (low)`); }
+    else if (a.q1_esr >= 70) { score += 4; }
+  }
+
+  // Detection trend MoM
+  if (recentMonth && prevMonth && prevMonth.det > 0) {
+    const dropPct = (prevMonth.det - recentMonth.det) / prevMonth.det;
+    if (dropPct > 0.5) { score -= 18; reasons.push(`Detection volume −${(dropPct*100).toFixed(0)}% MoM`); }
+    else if (dropPct > 0.3) { score -= 10; reasons.push(`Detection volume −${(dropPct*100).toFixed(0)}% MoM`); }
+  }
+
+  // Validation rate
+  if (a.q1_detections > 0) {
+    if (a.q1_validation < 20) { score -= 15; reasons.push(`Validation rate ${a.q1_validation.toFixed(0)}% (low signal quality)`); }
+    else if (a.q1_validation < 40) { score -= 6; }
+  }
+
+  // Backlog signal from latest month
+  if (recentMonth) {
+    const backlog = (recentMonth.aor_backlog||0) + (recentMonth.ior_backlog||0);
+    if (backlog > 200) { score -= 10; reasons.push(`Backlog elevated (${backlog} items in AOR/IOR)`); }
+  }
+
+  // Renewal urgency
+  const days = daysToRenewal(a.renewal);
+  if (days !== null) {
+    if (days < 30) { score -= 25; reasons.push(`Renewal in ${days} days`); }
+    else if (days < 60) { score -= 15; reasons.push(`Renewal in ${days} days`); }
+    else if (days < 90) { score -= 8; reasons.push(`Renewal in ${days} days`); }
+  } else {
+    score -= 8; reasons.push(`Renewal date missing`);
+  }
+
+  // Status penalty
+  const st = (a.status||'').toLowerCase();
+  if (st.includes('not started')) { score -= 14; reasons.push(`Specialist work not started`); }
+  else if (st.includes('waiting')) { score -= 8; reasons.push(`Specialist waiting for input`); }
+  else if (st.includes('under control')) { score += 8; }
+  else if (st.includes('in progress')) { score += 3; }
+
+  // No Q1 activity at all
+  if (a.q1_detections === 0 && a.q1_enf === 0) {
+    score -= 12; reasons.push(`No Q1 detection activity yet`);
+  }
+
+  score = Math.max(0, Math.min(100, score));
+  return { score, reasons };
+}
+
+function tier(score) {
+  if (score < 40) return 'critical';
+  if (score < 60) return 'atrisk';
+  if (score < 80) return 'watch';
+  return 'healthy';
+}
+
+const TIER_LABELS = {
+  critical: '🔴 Critical',
+  atrisk: '🟠 At Risk',
+  watch: '🟡 Watch',
+  healthy: '🟢 Healthy'
+};
+
+/* ===== ACTION RECOMMENDATIONS ===== */
+function recommendAction(a, health) {
+  const days = daysToRenewal(a.renewal);
+  const months = a.months || [];
+  const recent = months[months.length-1];
+  const prev = months[months.length-2];
+  const st = (a.status||'').toLowerCase();
+
+  // Priority 1: Critical renewals
+  if (days !== null && days < 45 && health.score < 70) {
+    return {
+      title: 'Schedule renewal save call this week',
+      detail: `Renewal in ${days} days with health at ${health.score}/100. Book 30-min call with ${a.se_specialist || 'SE specialist'} included to walk through Q1 results + Q2 plan.`,
+      owner: 'You + ' + (a.se_specialist || 'SE'),
+      deadline: `Within 3 days`
+    };
+  }
+  // Priority 2: ESR collapse
+  if (recent && prev && prev.esr > 40 && recent.esr < 15) {
+    return {
+      title: 'SKW + IOR/AOR review with specialist',
+      detail: `ESR dropped from ${prev.esr.toFixed(0)}% to ${recent.esr.toFixed(0)}%. Review keyword rules and clear backlog into PC board.`,
+      owner: a.se_specialist || 'SE specialist',
+      deadline: 'This week'
+    };
+  }
+  // Priority 3: Not started + soon-ish renewal
+  if (st.includes('not started') && days !== null && days < 120) {
+    return {
+      title: 'Kick off specialist assessment NOW',
+      detail: `No assessment started and renewal in ${days} days. Assign ${a.se_specialist || 'SE'} immediately to run baseline review.`,
+      owner: a.se_specialist || 'SE specialist',
+      deadline: 'This week'
+    };
+  }
+  // Priority 4: Detection collapse
+  if (recent && prev && prev.det > 50 && recent.det < prev.det * 0.4) {
+    return {
+      title: 'Check bot health + run manual searches',
+      detail: `Detection volume collapsed (${prev.det} → ${recent.det}). Likely bot issue or SKW saturation. Have ${a.se_specialist || 'SE'} verify crawler is live and refresh keywords.`,
+      owner: a.se_specialist || 'SE',
+      deadline: 'Today'
+    };
+  }
+  // Priority 5: Zero engagement
+  if (a.q1_detections === 0 && days !== null && days < 180) {
+    return {
+      title: 'Restart programme conversation with customer',
+      detail: `No detection activity all quarter. Schedule check-in to understand if scope changed or if escalation needed.`,
+      owner: 'You',
+      deadline: 'Within 1 week'
+    };
+  }
+  // Priority 6: Waiting for answer
+  if (st.includes('waiting')) {
+    return {
+      title: 'Re-engage customer for missing input',
+      detail: `Specialist work blocked waiting for customer response. Follow up by email + Slack today.`,
+      owner: 'You',
+      deadline: 'Today'
+    };
+  }
+  // Default proactive cadence
+  if (health.score >= 80) {
+    return {
+      title: 'Maintain cadence — share Q1 win narrative',
+      detail: `Account is healthy. Use the strong Q1 numbers to anchor renewal conversation; explore upsell opportunities.`,
+      owner: 'You',
+      deadline: 'Within 2 weeks'
+    };
+  }
+  return {
+    title: 'Run health check with specialist',
+    detail: `Review board hygiene, SKW performance, and customer engagement signals. ${a.se_specialist ? a.se_specialist + ' to lead.' : ''}`,
+    owner: a.se_specialist || 'SE specialist',
+    deadline: 'This week'
+  };
+}
+
+/* ===== ENRICH DATA ===== */
+function enrich() {
+  STATE.data.forEach(a => {
+    const h = computeHealth(a);
+    a._score = h.score;
+    a._tier = tier(h.score);
+    a._reasons = h.reasons;
+    a._action = recommendAction(a, h);
+    a._days = daysToRenewal(a.renewal);
+  });
+}
+
+/* ===== PRIORITY RANKING FOR TODAY'S PLAN ===== */
+function priorityRank(a) {
+  // Lower score + closer renewal + status penalty + active issue = higher priority
+  let p = (100 - a._score) * 1.5;
+  if (a._days !== null) {
+    if (a._days < 60) p += 40;
+    else if (a._days < 120) p += 15;
+    else if (a._days < 180) p += 5;
+  }
+  if (a._tier === 'critical') p += 30;
+  else if (a._tier === 'atrisk') p += 15;
+  return p;
+}
+
+/* ===== HERO ROW ===== */
+function renderHero() {
+  const total = STATE.data.length;
+  const critical = STATE.data.filter(a => a._tier === 'critical').length;
+  const atrisk = STATE.data.filter(a => a._tier === 'atrisk').length;
+  const healthy = STATE.data.filter(a => a._tier === 'healthy').length;
+  const upcoming = STATE.data.filter(a => a._days !== null && a._days >= 0 && a._days < 90).length;
+  const totalARR = STATE.data.reduce((s,a) => s + (a.mrr || 0) * 12, 0);
+
+  const fmt = n => '$' + Math.round(n).toLocaleString();
+  const cards = [
+    { l: 'Portfolio ARR', v: fmt(totalARR), s: `${total} accounts`, t: 'info' },
+    { l: 'Critical', v: critical, s: 'Need intervention now', t: 'critical' },
+    { l: 'At Risk', v: atrisk, s: 'Declining trend', t: 'warn' },
+    { l: 'Healthy', v: healthy, s: 'Under control', t: 'good' },
+    { l: 'Renewals < 90d', v: upcoming, s: 'Lock-in window', t: 'warn' }
+  ];
+  document.getElementById('heroRow').innerHTML = cards.map(c => `
+    <div class="hero-card tier-${c.t}">
+      <div class="hero-label">${c.l}</div>
+      <div class="hero-value">${c.v}</div>
+      <div class="hero-sub">${c.s}</div>
+    </div>
+  `).join('');
+}
+
+/* ===== TODAY'S ACTION PLAN ===== */
+function renderToday() {
+  const ranked = [...STATE.data]
+    .map(a => ({ a, p: priorityRank(a) }))
+    .sort((x,y) => y.p - x.p)
+    .slice(0, 8);
+
+  document.getElementById('actionGrid').innerHTML = ranked.map((it, i) => {
+    const a = it.a;
+    const dtxt = a._days === null ? 'TBD'
+      : a._days < 0 ? `${Math.abs(a._days)}d overdue`
+      : a._days < 30 ? `${a._days}d` : a._days < 365 ? `${a._days}d` : '1y+';
+    return `
+      <div class="action-card tier-${a._tier}" onclick="openModal('${a.customer.replace(/'/g, "\\'")}')">
+        <div class="action-rank">#${i+1}</div>
+        <div class="action-customer">${a.customer}</div>
+        <div class="action-tier">${TIER_LABELS[a._tier]} · ${a._score}/100</div>
+        <div class="action-reason">${a._reasons.slice(0,2).join(' · ') || 'Healthy programme — maintain cadence'}</div>
+        <div class="action-do">
+          <b>Do this</b>
+          ${a._action.title}<br>
+          <span style="color: var(--text-mute); font-size: 11.5px; display:block; margin-top:4px">${a._action.detail}</span>
+        </div>
+        <div class="action-meta">
+          <span>Owner: <b>${a._action.owner}</b></span>
+          <span>Deadline: <b>${a._action.deadline}</b></span>
+          <span>Renewal: <b>${dtxt}</b></span>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+/* ===== PORTFOLIO TABLE ===== */
+function statusClass(s) {
+  s = (s || '').toLowerCase();
+  if (s.includes('under control')) return 's-under-control';
+  if (s.includes('in progress')) return 's-in-progress';
+  if (s.includes('assess')) return 's-assess';
+  if (s.includes('not started')) return 's-not-started';
+  if (s.includes('waiting')) return 's-waiting';
+  return '';
+}
+
+function miniTrend(months) {
+  if (!months.length) return '<span style="color: var(--text-dim); font-size:11px">—</span>';
+  const max = Math.max(...months.map(m => m.enf || 0), 1);
+  return '<div class="trend-mini">' + months.map(m => {
+    const h = Math.max(2, ((m.enf||0)/max) * 22);
+    return `<div class="trend-bar" style="height:${h}px"></div>`;
+  }).join('') + '</div>';
+}
+
+function fmtRenewalCell(a) {
+  if (a._days === null) return '<span style="color:var(--text-dim)">TBD</span>';
+  const d = new Date(a.renewal.split('T')[0]);
+  const lbl = d.toLocaleDateString('en-GB', { day:'numeric', month:'short', year:'2-digit' });
+  let cls = '';
+  if (a._days < 30) cls = 'renewal-urgent';
+  else if (a._days < 90) cls = 'renewal-warn';
+  return `<span class="renewal-cell ${cls}">${lbl}${a._days < 90 ? ' · ' + a._days + 'd' : ''}</span>`;
+}
+
+function renderTable() {
+  let list = [...STATE.data];
+  if (STATE.filter !== 'all' && STATE.filter !== 'urgent') {
+    list = list.filter(a => a._tier === STATE.filter);
+  }
+  if (STATE.filter === 'urgent') {
+    list = list.filter(a => a._days !== null && a._days >= 0 && a._days < 60);
+  }
+  if (STATE.search) {
+    const q = STATE.search.toLowerCase();
+    list = list.filter(a => a.customer.toLowerCase().includes(q));
+  }
+  list.sort((x,y) => {
+    let xv, yv;
+    switch(STATE.sort) {
+      case 'score': xv = x._score; yv = y._score; break;
+      case 'customer': xv = x.customer.toLowerCase(); yv = y.customer.toLowerCase(); break;
+      case 'status': xv = x.status||''; yv = y.status||''; break;
+      case 'renewal': xv = x._days === null ? 99999 : x._days; yv = y._days === null ? 99999 : y._days; break;
+      case 'mrr': xv = x.mrr; yv = y.mrr; break;
+      case 'q1_enf': xv = x.q1_enf; yv = y.q1_enf; break;
+      case 'q1_esr': xv = x.q1_esr; yv = y.q1_esr; break;
+    }
+    if (typeof xv === 'string') return STATE.sortDir === 'asc' ? xv.localeCompare(yv) : yv.localeCompare(xv);
+    return STATE.sortDir === 'asc' ? xv - yv : yv - xv;
+  });
+
+  document.getElementById('tbody').innerHTML = list.map(a => `
+    <tr onclick="openModal('${a.customer.replace(/'/g, "\\'")}')">
+      <td><span class="health-dot"><span class="dot dot-${a._tier}"></span><span class="score-num">${a._score}</span></span></td>
+      <td><b>${a.customer}</b></td>
+      <td>${a.status ? `<span class="status-chip ${statusClass(a.status)}">${a.status}</span>` : '<span style="color:var(--text-dim)">—</span>'}</td>
+      <td>${fmtRenewalCell(a)}</td>
+      <td class="num">${a.mrr ? '$' + a.mrr.toLocaleString() : '—'}</td>
+      <td class="num">${a.q1_enf || 0}</td>
+      <td class="num">${a.q1_esr ? a.q1_esr.toFixed(0)+'%' : '—'}</td>
+      <td>${miniTrend(a.months || [])}</td>
+    </tr>
+  `).join('');
+}
+
+/* ===== RENEWAL PIPELINE ===== */
+function renderPipeline() {
+  const today = STATE.today;
+  const months = [];
+  for (let i = 0; i < 12; i++) {
+    const d = new Date(today.getFullYear(), today.getMonth() + i, 1);
+    months.push({
+      key: `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`,
+      label: d.toLocaleDateString('en-GB', { month: 'short', year: '2-digit' }),
+      items: []
+    });
+  }
+  STATE.data.forEach(a => {
+    if (!a.renewal) return;
+    const d = new Date(a.renewal.split('T')[0]);
+    const k = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    const m = months.find(x => x.key === k);
+    if (m) m.items.push(a);
+  });
+  // sort items within month by priority
+  months.forEach(m => m.items.sort((x,y) => priorityRank(y) - priorityRank(x)));
+
+  document.getElementById('pipelineGrid').innerHTML = months.slice(0, 6).map(m => `
+    <div class="pipeline-month">
+      <h5>${m.label} · ${m.items.length}</h5>
+      ${m.items.length === 0 ? '<div style="color:var(--text-dim); font-size:11px">No renewals</div>' : ''}
+      ${m.items.map(a => `
+        <div class="pipeline-item tier-${a._tier}" onclick="openModal('${a.customer.replace(/'/g, "\\'")}')">
+          <div class="nm">${a.customer}</div>
+          <div class="dt">${a._score}/100 · $${(a.mrr*12).toLocaleString()} ARR</div>
+        </div>
+      `).join('')}
+    </div>
+  `).join('');
+}
+
+/* ===== INSIGHTS PANE ===== */
+function renderInsights() {
+  // ESR collapse
+  const esrCollapse = STATE.data.filter(a => {
+    const m = a.months || [];
+    if (m.length < 2) return false;
+    const last = m[m.length-1].esr, prev = m[m.length-2].esr;
+    return prev > 40 && last < prev * 0.4 && a.q1_enf > 0;
+  }).sort((x,y) => (y.months[y.months.length-2].esr - y.months[y.months.length-1].esr)
+                 - (x.months[x.months.length-2].esr - x.months[x.months.length-1].esr));
+
+  // Detection volume collapse
+  const detCollapse = STATE.data.filter(a => {
+    const m = a.months || [];
+    if (m.length < 2) return false;
+    const last = m[m.length-1].det, prev = m[m.length-2].det;
+    return prev > 50 && last < prev * 0.4;
+  });
+
+  // Urgent renewals without specialist progress
+  const renewalRisk = STATE.data.filter(a =>
+    a._days !== null && a._days >= 0 && a._days < 90 &&
+    !((a.status||'').toLowerCase().includes('under control') ||
+      (a.status||'').toLowerCase().includes('in progress'))
+  ).sort((x,y) => x._days - y._days);
+
+  // Strongest performers
+  const strong = STATE.data.filter(a => a.q1_esr >= 50 && a.q1_enf > 5)
+                            .sort((x,y) => y.q1_esr - x.q1_esr).slice(0, 8);
+
+  // Low validation quality — SKW tuning candidates
+  const lowVal = STATE.data.filter(a => a.q1_detections > 50 && a.q1_validation < 30)
+                            .sort((x,y) => x.q1_validation - y.q1_validation);
+
+  // Zero engagement
+  const zero = STATE.data.filter(a => a.q1_detections === 0 && a._days !== null && a._days < 200);
+
+  const sections = [
+    {
+      title: 'ESR collapse — last month',
+      desc: 'Customers where Real ESR fell >60% MoM. Immediate SKW + backlog review with specialist.',
+      list: esrCollapse.map(a => ({
+        nm: a.customer,
+        v: `${a.months[a.months.length-2].esr.toFixed(0)}% → ${a.months[a.months.length-1].esr.toFixed(0)}%`
+      }))
+    },
+    {
+      title: 'Detection volume drop',
+      desc: 'Customers where detection volume fell >60% MoM. Likely bot or SKW issue.',
+      list: detCollapse.map(a => ({
+        nm: a.customer,
+        v: `${a.months[a.months.length-2].det} → ${a.months[a.months.length-1].det}`
+      }))
+    },
+    {
+      title: 'Renewals < 90d without "Under Control"',
+      desc: 'Accounts where renewal urgency outpaces specialist progress. Highest renewal risk.',
+      list: renewalRisk.map(a => ({
+        nm: a.customer,
+        v: `${a._days}d · ${a.status || 'No status'}`
+      }))
+    },
+    {
+      title: 'Low validation rate — SKW tuning needed',
+      desc: 'High detection volume but <30% validation. Specialist needs to refine keyword strategy.',
+      list: lowVal.map(a => ({
+        nm: a.customer,
+        v: `${a.q1_validation.toFixed(0)}% · ${a.q1_detections.toLocaleString()} det`
+      }))
+    },
+    {
+      title: 'Zero Q1 activity',
+      desc: 'Customers with no detections all quarter. Programme calibration or kickoff needed.',
+      list: zero.map(a => ({
+        nm: a.customer,
+        v: `${a._days !== null ? a._days+'d to renewal' : 'No renewal date'}`
+      }))
+    },
+    {
+      title: 'Strongest performers',
+      desc: 'Use Q1 wins as anchors for renewal conversations and upsell discussions.',
+      list: strong.map(a => ({
+        nm: a.customer,
+        v: `${a.q1_esr.toFixed(0)}% ESR · ${a.q1_enf} enf`
+      }))
+    },
+  ];
+
+  document.getElementById('insightGrid').innerHTML = sections.map(s => `
+    <div class="insight-card">
+      <h4>${s.title}</h4>
+      <div class="desc">${s.desc}</div>
+      <ul class="insight-list">
+        ${s.list.length === 0
+          ? '<li style="color:var(--text-dim); cursor:default">No accounts match</li>'
+          : s.list.map(it => `<li onclick="openModal('${it.nm.replace(/'/g, "\\'")}')"><span>${it.nm}</span><b>${it.v}</b></li>`).join('')}
+      </ul>
+    </div>
+  `).join('');
+}
+
+/* ===== MODAL ===== */
+let modalChart = null;
+function openModal(name) {
+  const a = STATE.data.find(x => x.customer === name);
+  if (!a) return;
+  const reasons = a._reasons.length ? a._reasons : ['Programme healthy — no flags detected'];
+
+  document.getElementById('modalContent').innerHTML = `
+    <div class="modal-head">
+      <div>
+        <div style="font-size:11px; color:rgba(255,255,255,0.8); text-transform:uppercase; letter-spacing:1px;">${TIER_LABELS[a._tier]} · ${a._score}/100</div>
+        <div class="modal-customer">${a.customer}</div>
+      </div>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-kpis">
+        <div class="kpi-block"><div class="v">${a.q1_detections.toLocaleString()}</div><div class="l">Detections</div></div>
+        <div class="kpi-block"><div class="v">${a.q1_inf_val.toLocaleString()}</div><div class="l">Validated</div></div>
+        <div class="kpi-block"><div class="v">${a.q1_enf}</div><div class="l">Enforcements</div></div>
+        <div class="kpi-block"><div class="v">${a.q1_esr.toFixed(0)}%</div><div class="l">Avg ESR</div></div>
+        <div class="kpi-block"><div class="v">$${(a.mrr*12).toLocaleString()}</div><div class="l">ARR</div></div>
+      </div>
+
+      <div class="chart-wrap"><canvas id="modalChart"></canvas></div>
+
+      <div class="modal-section" style="margin-bottom: 18px; border-left: 4px solid var(--orange);">
+        <h4>Recommended action — Today</h4>
+        <p><b style="color:var(--orange-soft); font-size:14px">${a._action.title}</b><br>${a._action.detail}<br>
+        <span style="color:var(--text-mute); font-size:11.5px; display:inline-block; margin-top:8px">Owner: <b style="color:var(--text)">${a._action.owner}</b> · Deadline: <b style="color:var(--text)">${a._action.deadline}</b></span></p>
+      </div>
+
+      <div class="modal-grid">
+        <div class="modal-section">
+          <h4>Why this score</h4>
+          <p>${reasons.map(r => '• ' + r).join('<br>')}</p>
+        </div>
+        <div class="modal-section">
+          <h4>Renewal & team</h4>
+          <p>Renewal: <b>${a.renewal ? new Date(a.renewal.split('T')[0]).toLocaleDateString('en-GB', { day:'numeric', month:'long', year:'numeric'}) : 'TBD'}</b><br>
+          Days to renewal: <b>${a._days !== null ? a._days + ' days' : 'TBD'}</b><br>
+          Status: <b>${a.status || '—'}</b> · Forecast: <b>${a.forecast || '—'}</b><br>
+          MRR: <b>$${a.mrr.toLocaleString()}</b> · ARR: <b>$${(a.mrr*12).toLocaleString()}</b><br>
+          SE Specialist: <b>${a.se_specialist || '—'}</b> · SE Lead: <b>${a.se_lead || '—'}</b></p>
+        </div>
+        <div class="modal-section">
+          <h4>CSM priority (from notes)</h4>
+          <p>${a.csm_notes ? a.csm_notes.slice(0, 600) : '<i style="color:var(--text-dim)">No CSM notes recorded</i>'}</p>
+        </div>
+        <div class="modal-section">
+          <h4>Specialist assessment</h4>
+          <p>${a.assessment ? a.assessment : '<i style="color:var(--text-dim)">No specialist assessment yet</i>'}</p>
+        </div>
+        <div class="modal-section" style="grid-column: 1 / -1;">
+          <h4>Specialist actions to execute</h4>
+          <p>${a.actions ? a.actions.replace(/\n/g, '<br>') : '<i style="color:var(--text-dim)">No actions defined yet</i>'}</p>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('modal').classList.add('active');
+
+  // Render chart
+  if (modalChart) modalChart.destroy();
+  const ctx = document.getElementById('modalChart');
+  const months = a.months || [];
+  modalChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: months.map(m => {
+        const d = new Date(m.date.split('T')[0]);
+        return d.toLocaleDateString('en-GB', { month: 'short' });
+      }),
+      datasets: [
+        { label: 'Detections', data: months.map(m => m.det), borderColor: '#FF9C66', backgroundColor: 'rgba(255,156,102,0.1)', yAxisID: 'y', tension: 0.3 },
+        { label: 'Validated', data: months.map(m => m.inf), borderColor: '#3D6BC4', backgroundColor: 'rgba(61,107,196,0.1)', yAxisID: 'y', tension: 0.3 },
+        { label: 'Enforcements', data: months.map(m => m.enf), borderColor: '#2EA065', backgroundColor: 'rgba(46,160,101,0.1)', yAxisID: 'y', tension: 0.3 },
+        { label: 'ESR %', data: months.map(m => m.esr), borderColor: '#FF6B3D', backgroundColor: 'rgba(255,107,61,0.1)', yAxisID: 'y2', borderDash: [5,3], tension: 0.3 }
+      ]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { labels: { color: '#A0A4AB', font: { size: 11 } } } },
+      scales: {
+        y: { type: 'linear', position: 'left', ticks: { color: '#A0A4AB' }, grid: { color: 'rgba(255,255,255,0.05)' }, title: { display: true, text: 'Count', color: '#A0A4AB' } },
+        y2: { type: 'linear', position: 'right', min: 0, max: 100, ticks: { color: '#A0A4AB' }, grid: { drawOnChartArea: false }, title: { display: true, text: 'ESR %', color: '#A0A4AB' } },
+        x: { ticks: { color: '#A0A4AB' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+      }
+    }
+  });
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('active');
+}
+document.getElementById('modal').addEventListener('click', (e) => {
+  if (e.target.id === 'modal') closeModal();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+window.openModal = openModal;
+window.closeModal = closeModal;
+
+/* ===== XLSX UPLOAD HANDLER ===== */
+function parseXLSX(arrayBuffer) {
+  const wb = XLSX.read(arrayBuffer, { type: 'array', cellDates: true });
+  if (!wb.Sheets['Worksheet'] || !wb.Sheets['Find']) {
+    alert('Cannot find expected sheets (Worksheet + Find). Please use the standard CS Portfolio template.');
+    return null;
+  }
+  // Parse Worksheet sheet
+  const ws = XLSX.utils.sheet_to_json(wb.Sheets['Worksheet']);
+  const find = XLSX.utils.sheet_to_json(wb.Sheets['Find'], { range: 2 }); // headers in row 3 (0-indexed 2)
+
+  // Build account list from Worksheet
+  const accounts = [];
+  const seen = new Set();
+  ws.forEach(row => {
+    const cust = row['Customer List'];
+    if (!cust || seen.has(cust)) return;
+    seen.add(cust);
+    // Filter churn
+    const notes = (row['CSM NOTES'] || '').toLowerCase();
+    const status = (row['Specialist Status'] || '').toLowerCase();
+    if (notes.includes('churn confirmed') || status.includes('churn confirmed') ||
+        (notes.includes('inactive') && notes.includes('no data')) ||
+        notes.includes('legacy record') || notes.includes('revenue reversal')) return;
+
+    accounts.push({
+      customer: cust,
+      renewal: row['RENEWAL DATE'] instanceof Date ? row['RENEWAL DATE'].toISOString() : (row['RENEWAL DATE'] || ''),
+      csm_notes: row['CSM NOTES'] || '',
+      status: row['Specialist Status'] || '',
+      se_specialist: row['SE Specialist'] || '',
+      se_lead: row['SE Lead'] || '',
+      forecast: row['Specialist Forecast'] || 'Medium',
+      assessment: row['Specialist Assessment'] || '',
+      actions: row['Specialist Actions'] || '',
+      last_review: row['Specialist Last Review'] || '',
+      next_review: row['Specialist Next Review'] || '',
+      mrr: 0,
+      q1_detections: 0, q1_inf_val: 0, q1_enf: 0, q1_esr: 0, q1_validation: 0,
+      months: []
+    });
+  });
+
+  // Build monthly data per customer from Find
+  const monthly = {};
+  find.forEach(row => {
+    const c = row['Customer']; if (!c) return;
+    if (!monthly[c]) monthly[c] = [];
+    monthly[c].push(row);
+  });
+
+  // Roll up Q1 (Mar/Apr/May 2026)
+  accounts.forEach(a => {
+    const rows = monthly[a.customer] || [];
+    const q1 = rows.filter(r => {
+      const m = r['Incident detected Month'];
+      if (!m) return false;
+      const s = m instanceof Date ? m.toISOString() : String(m);
+      return s.startsWith('2026-03') || s.startsWith('2026-04') || s.startsWith('2026-05');
+    });
+    if (q1.length) {
+      a.mrr = q1[0]['MRR'] || 0;
+      a.q1_detections = q1.reduce((s,r) => s + (r['Detections']||0), 0);
+      a.q1_inf_val = q1.reduce((s,r) => s + (r['Infringement Validated']||0), 0);
+      a.q1_enf = q1.reduce((s,r) => s + (r['Enforcements']||0), 0);
+      const esrs = q1.map(r => r['ESR']).filter(x => typeof x === 'number');
+      a.q1_esr = esrs.length ? (esrs.reduce((s,x)=>s+x,0)/esrs.length)*100 : 0;
+      a.q1_validation = a.q1_detections ? (a.q1_inf_val/a.q1_detections)*100 : 0;
+      a.months = q1.map(r => {
+        const md = r['Incident detected Month'];
+        let dateStr = '';
+        if (md instanceof Date) dateStr = md.toISOString();
+        else if (md) dateStr = String(md);
+        let esr = r['ESR'] || 0;
+        if (typeof esr === 'number' && esr <= 1.5) esr *= 100;
+        return {
+          date: dateStr,
+          det: r['Detections']||0,
+          inf: r['Infringement Validated']||0,
+          enf: r['Enforcements']||0,
+          esr: esr,
+          aor_backlog: r['AoR BackLog']||0,
+          ior_backlog: r['IoR BackLog']||0
+        };
+      });
+    }
+  });
+
+  return accounts;
+}
+
+document.getElementById('uploadBtn').addEventListener('click', () => document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const r = new FileReader();
+  r.onload = (ev) => {
+    try {
+      const parsed = parseXLSX(ev.target.result);
+      if (parsed && parsed.length) {
+        STATE.data = parsed;
+        enrich();
+        renderAll();
+        document.getElementById('dataInfo').textContent = `${parsed.length} accounts · refreshed from ${f.name}`;
+      }
+    } catch (err) {
+      alert('Parse error: ' + err.message);
+    }
+  };
+  r.readAsArrayBuffer(f);
+});
+// Drag & drop
+['dragenter', 'dragover'].forEach(ev => {
+  document.addEventListener(ev, e => { e.preventDefault(); document.getElementById('dropOverlay').classList.add('show'); });
+});
+['dragleave', 'drop'].forEach(ev => {
+  document.addEventListener(ev, e => {
+    e.preventDefault();
+    if (ev === 'dragleave' && e.relatedTarget) return;
+    document.getElementById('dropOverlay').classList.remove('show');
+  });
+});
+document.addEventListener('drop', e => {
+  const f = e.dataTransfer.files[0]; if (!f) return;
+  document.getElementById('fileInput').files = e.dataTransfer.files;
+  document.getElementById('fileInput').dispatchEvent(new Event('change'));
+});
+
+/* ===== TABS ===== */
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+    document.querySelectorAll('.pane').forEach(x => x.classList.remove('active'));
+    t.classList.add('active');
+    document.getElementById('pane-' + t.dataset.pane).classList.add('active');
+    if (t.dataset.pane === 'portfolio') renderTable();
+    if (t.dataset.pane === 'pipeline') renderPipeline();
+    if (t.dataset.pane === 'insights') renderInsights();
+  });
+});
+
+/* ===== FILTERS + SEARCH ===== */
+document.querySelectorAll('.filter-pill').forEach(p => {
+  p.addEventListener('click', () => {
+    document.querySelectorAll('.filter-pill').forEach(x => x.classList.remove('active'));
+    p.classList.add('active');
+    STATE.filter = p.dataset.filter;
+    renderTable();
+  });
+});
+document.getElementById('searchInput').addEventListener('input', (e) => {
+  STATE.search = e.target.value;
+  renderTable();
+});
+
+/* ===== TABLE SORTING ===== */
+document.querySelectorAll('thead th[data-sort]').forEach(th => {
+  th.addEventListener('click', () => {
+    if (STATE.sort === th.dataset.sort) STATE.sortDir = STATE.sortDir === 'asc' ? 'desc' : 'asc';
+    else { STATE.sort = th.dataset.sort; STATE.sortDir = 'desc'; }
+    renderTable();
+  });
+});
+
+/* ===== RESTORE STATE ===== */
+function persistState() {
+  try { localStorage.setItem('pulse_state', JSON.stringify({ filter: STATE.filter, sort: STATE.sort, sortDir: STATE.sortDir })); } catch(e) {}
+}
+function restoreState() {
+  try {
+    const s = JSON.parse(localStorage.getItem('pulse_state') || '{}');
+    if (s.filter) STATE.filter = s.filter;
+    if (s.sort) STATE.sort = s.sort;
+    if (s.sortDir) STATE.sortDir = s.sortDir;
+    document.querySelectorAll('.filter-pill').forEach(p => p.classList.toggle('active', p.dataset.filter === STATE.filter));
+  } catch(e) {}
+}
+
+/* ===== MASTER RENDER ===== */
+function renderAll() {
+  renderHero();
+  renderToday();
+  renderTable();
+  renderPipeline();
+  renderInsights();
+  persistState();
+}
+
+restoreState();
+enrich();
+renderAll();
+</script>
+</body>
+</html>
